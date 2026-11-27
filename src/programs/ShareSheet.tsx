@@ -37,7 +37,7 @@ export function ShareSheet({ program, onClose, onToast }: Props) {
   const share = async () => {
     if (!url) return;
     try {
-      await navigator.share({ title: program.name, text: `Veja meu programa “${program.name}”:`, url });
+      await navigator.share({ title: program.name, text: `Veja meu programa “${program.name}” no Flux Code:`, url });
     } catch {
       // o aluno fechou a janela de compartilhar: nada a fazer
     }

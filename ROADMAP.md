@@ -88,7 +88,11 @@
 - [ ] Pedir armazenamento persistente (`navigator.storage.persist`) quando o app estiver instalado
 
 ## Fase 6 — Piloto e publicação
-- [ ] Publicar o PWA (hospedagem a definir)
+- [x] Escolher nome (**Flux Code**) e hospedagem (**GitHub Pages**)
+- [x] Build pronto para subpasta e testado offline; publicação automática (`.github/workflows/publicar.yml`)
+- [x] Roteiro da aula-piloto: `docs/roteiro-piloto.md`
+- [~] Publicar o PWA: falta criar o repositório no GitHub, enviar o código e ativar o Pages (Settings → Pages → Source: GitHub Actions)
+- [ ] Testar em celulares Android de verdade (pinça, teclado numérico, QR Code com a câmera)
 - [ ] Teste em sala com uma turma
 - [ ] Coletar feedback e corrigir
 - [ ] Versão 1.0

@@ -2,12 +2,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// O nome do app ainda não foi decidido (ver CLAUDE.md, "Perguntas em aberto").
-// Quando for, trocar aqui e em index.html.
-const NOME = 'Lógica em Fluxo';
-const NOME_CURTO = 'Lógica';
+// Nome do app (decidido em 2026-11-27). Aparece também em index.html e na tela Meus programas.
+const NOME = 'Flux Code';
+const NOME_CURTO = 'Flux Code';
 
 export default defineConfig({
+  // Caminhos relativos: o app funciona na raiz de um site ou numa subpasta
+  // (ex.: GitHub Pages em https://usuario.github.io/flux-code/).
+  base: './',
   plugins: [
     react(),
     VitePWA({

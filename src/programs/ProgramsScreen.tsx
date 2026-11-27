@@ -68,7 +68,7 @@ export function ProgramsScreen(props: Props) {
         )}
         <div className="topbar__title">
           <h1>Meus programas</h1>
-          <span>Salvos neste celular</span>
+          <span>Flux Code · salvos neste celular</span>
         </div>
       </header>
 

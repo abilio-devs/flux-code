@@ -1,6 +1,6 @@
 # CLAUDE.md — App de Lógica de Programação por Fluxogramas (celular)
 
-> **Nome do projeto:** _a definir_ (ver "Perguntas em aberto")
+> **Nome do projeto:** **Flux Code** (decidido em 2026-11-27)
 > **Criado em:** 2026-11-27
 > Este arquivo é a memória viva do projeto. Ele **deve crescer** a cada sessão.
 
@@ -72,7 +72,7 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **Interpretador próprio** executa a árvore no celular. Não roda Python nem C++ no aparelho | C++ exigiria compilador; Python (Pyodide) pesa ~10 MB. O código gerado é para ler, comparar e copiar |
 | 2026-11-27 | **PWA** (site instalável), offline, sem servidor no MVP | Abre por link/QR, sem loja, roda em Android fraco, funciona com Wi-Fi ruim |
 | 2026-11-27 | Pseudocódigo é só uma visualização: pode ganhar "estilo VisuAlg" no futuro sem mexer no resto | Flexibilidade para outros professores |
-| 2026-11-27 | **Git só local** (branch `main`, sem remoto/GitHub por enquanto). Commits em português, um por item ou fase concluída | Decisão do professor; criar remoto só se ele pedir |
+| 2026-11-27 | ~~**Git só local** (branch `main`, sem remoto/GitHub por enquanto)~~ **Substituída** na Fase 6 pela linha "Publicar no GitHub Pages". Continua valendo: commits em português, um por item ou fase concluída | Decisão do professor; criar remoto só se ele pedir |
 | 2026-11-27 | **Escreva pula linha por padrão**, com a opção "Pular linha no final" (campo `sameLine` no bloco). Portugol ganha `"\n"`, Python usa o `print` normal (`end=""` quando não pula), C++ usa `endl` | Sem isso, dois Escreva seguidos grudam ("AprovadoFim"); é o comportamento do `print` do Python. **Proposta a validar com o professor** |
 | 2026-11-27 | **Usar variável sem valor é erro** na execução ("“x” ainda não tem valor") | C++ daria lixo e Python daria erro; o erro ensina e é igual nas duas. Validar o que o Portugol Studio faz |
 | 2026-11-27 | **Inteiro tem 32 bits:** passar de 2.147.483.647 é erro ("use real") | É o limite do Portugol Studio (Java), do C++ no PC e no ESP-32. Python não tem limite, então o erro evita resultados diferentes entre as linguagens |
@@ -84,6 +84,8 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **Python mantém `//` e `%`** (mesmo diferindo do C++ com números negativos) e a tela Código mostra um aviso quando o programa usa essas contas | Código parecido com o que o aluno vai escrever de verdade; `int(a / b)` e `math.fmod` confundiriam mais do que ajudam |
 | 2026-11-27 | **Para vira `range` no Python**, ou `while` quando o contador é usado fora do laço ou o corpo muda o contador ou o "até" | `range` é o Python de verdade; o `while` só aparece quando o `range` daria resultado diferente |
 | 2026-11-27 | **Variáveis declaradas no começo**, uma por linha e sem valor inicial (Portugol e C++); Python não declara | Igual à faixa de variáveis do editor; valor inicial esconderia o erro "ainda não tem valor" |
+| 2026-11-27 | **Nome do app: Flux Code** | Escolha do professor |
+| 2026-11-27 | **Publicar no GitHub Pages**: o repositório ganha um remoto no GitHub e cada push na `main` testa e publica (GitHub Actions). Substitui "Git só local" | Escolha do professor; https grátis, atualização com um push, e os testes de equivalência rodam também no Linux |
 | 2026-11-27 | **Salvamento automático** (0,4 s depois de cada mudança e ao sair do app), sem botão Salvar. O topo do Montar mostra "Salvo no celular" | Aluno esquece de salvar; ninguém perde trabalho |
 | 2026-11-27 | **O app abre no último programa usado**; na primeira vez (ou se ele foi apagado), abre "Meus programas" com os exemplos | Volta direto ao que estava fazendo |
 | 2026-11-27 | **Exemplos e programas recebidos viram cópias** em Meus programas (nome repetido ganha " 2") | O aluno pode mexer à vontade sem estragar o original |
@@ -99,6 +101,7 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 - Armazenamento local: **IndexedDB** (Fase 5)
 - Testes: **Vitest 5** (unidade) + testes de equivalência dos geradores (ver §6)
 - Futuro: empacotar com **Capacitor** se precisar ir para a Play Store
+- Publicação: **GitHub Pages** via GitHub Actions (`.github/workflows/publicar.yml`). Build com `base: './'`: funciona na raiz ou numa subpasta
 
 ### Estrutura de pastas
 ```
@@ -141,6 +144,8 @@ src/
   ui.css         componentes visuais compartilhados (botões, fichas, campos, avisos, painéis)
 scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
 public/          ícones
+docs/roteiro-piloto.md   roteiro da aula-piloto (atividades, o que observar, perguntas)
+.github/workflows/publicar.yml   tipos + testes + equivalência + build + GitHub Pages a cada push na main
 tests/           testes de equivalência (programs.ts + equivalence.test.ts; tsconfig próprio com tipos do Node)
 ```
 
@@ -155,7 +160,7 @@ tests/           testes de equivalência (programs.ts + equivalence.test.ts; tsc
 | `npm run preview` | serve o `dist/` (porta 4173), bom para testar o modo offline |
 | `npm run icons` | regenera os ícones PNG |
 
-O nome provisório **"Lógica em Fluxo"** está em `vite.config.ts` (manifesto), `index.html` e `src/App.tsx`. Trocar nos três quando o nome for decidido.
+O nome **"Flux Code"** está em `vite.config.ts` (manifesto), `index.html`, na tela Meus programas e no texto de compartilhar. O banco do celular continua com o nome interno `logica-em-fluxo` (trocar apagaria os programas salvos). Para testar o build numa subpasta (como no GitHub Pages): configuração `preview-subpasta` do `.claude/launch.json` (abre em `localhost:4174/flux-code/`).
 
 ### Convenções do núcleo (`src/core`)
 - Expressões citam variáveis por **`varId`**, nunca pelo nome: renomear a variável atualiza o programa inteiro.
@@ -285,12 +290,12 @@ programa {
 
 ## 9. Perguntas em aberto
 
-- [ ] **Nome do app.**
+- [x] **Nome do app:** Flux Code.
 - [ ] **Vetores e funções** entram no MVP ou ficam para depois?
 - [ ] **`faca-enquanto` e `escolha-caso`** entram no MVP?
 - [ ] Os celulares dos alunos: maioria Android? Têm internet na sala?
 - [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`. Também: o que acontece ao **usar variável sem valor**, ao **passar do limite do inteiro** e ao **dividir real por zero** (o app trata os três como erro; ver `src/core/interpreter.ts`).
-- [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...). **Os links e QR Codes só funcionam entre celulares depois disso** (hoje apontam para o computador de desenvolvimento).
+- [x] Onde hospedar o PWA: **GitHub Pages**. **Os links e QR Codes só funcionam entre celulares depois de publicado.**
 
 ### Propostas do protótipo (validar com o professor)
 > **Todas já implementadas** (Fase 2: Leia com pergunta, variáveis no topo, hexágono roxo, validação ao vivo; Fase 3: teste de mesa e explicação de cada passo). Se o professor recusar alguma delas, é preciso mudar o código.
@@ -344,3 +349,5 @@ programa {
 | 2026-11-27 | **Fase 4 concluída:** geradores de Portugol, Python e C++ (`src/core/codegen`), cada linha ligada ao bloco. Tela Código: fluxograma + código com abas, destaque bloco ↔ linha nos dois sentidos, botão Copiar (com plano B para celular antigo) e avisos de diferença entre linguagens. Testes de equivalência (`npm run test:equiv`): 13 programas rodados com Python 3.14 e g++ 6.3 reais, saída igual à do interpretador. 113 testes de unidade + 39 de equivalência. |
 | 2026-11-27 | Commit da Fase 4. |
 | 2026-11-27 | **Fase 5 concluída:** salvamento automático no IndexedDB (com plano B na memória), tela Meus programas (novo, abrir, renomear, cópia, apagar com confirmação), 7 exemplos prontos (também nos testes de equivalência), renomear pelo título do Montar, compartilhar por link `#p=` e QR Code, receber link (vira cópia; link quebrado avisa). Testado no navegador em 375px: criar, renomear, recarregar sem perder, compartilhar, receber, apagar, copiar. 132 testes de unidade + 60 de equivalência. |
+| 2026-11-27 | Commit da Fase 5. |
+| 2026-11-27 | **Fase 6 (preparação):** nome Flux Code (manifesto, título, telas), build com caminhos relativos (testado em `/flux-code/`, inclusive **offline** com o servidor desligado), publicação automática no GitHub Pages (`.github/workflows/publicar.yml`, roda tipos, testes e equivalência antes) e roteiro da aula-piloto (`docs/roteiro-piloto.md`). Falta: criar o repositório no GitHub, enviar e ativar o Pages. |

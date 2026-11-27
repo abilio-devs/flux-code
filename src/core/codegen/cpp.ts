@@ -1,0 +1,165 @@
+/**
+ * Gerador de C++ (o mesmo C++ do Arduino e do ESP-32, mas com cin/cout).
+ * Cuidados (ver CLAUDE.md §6):
+ * - no `cout`, texto + número vira `<<` (string + número não compila);
+ * - fora do `cout`, número vira `to_string()`;
+ * - logico aparece como verdadeiro/falso (o cout mostraria 1/0);
+ * - cadeia é lida com `getline` (para aceitar espaços).
+ */
+import type { DataType, Expr, Program, Statement } from '../ast';
+import { formatNumber, negate, quoteText } from '../format';
+import { varLookup, type VarLookup } from '../typecheck';
+import { Writer, concatParts, isConcat, typeOf, writesReal, type GeneratedCode } from './common';
+
+const CPP_TYPE: Record<DataType, string> = {
+  inteiro: 'int',
+  real: 'double',
+  caracter: 'char',
+  cadeia: 'string',
+  logico: 'bool',
+};
+
+const unwrap = (e: Expr): Expr => (e.kind === 'group' ? unwrap(e.inner) : e);
+
+function charLiteral(c: string): string {
+  return `'${c === "'" ? "\\'" : c === '\\' ? '\\\\' : c}'`;
+}
+
+class CppExprs {
+  /** Usou to_string com número real (vira aviso para o aluno). */
+  realToString = false;
+
+  constructor(private readonly vars: VarLookup) {}
+
+  expr(e: Expr): string {
+    switch (e.kind) {
+      case 'int':
+        return String(e.value);
+      case 'real':
+        return formatNumber(e.value, true);
+      case 'text':
+        return quoteText(e.value);
+      case 'char':
+        return charLiteral(e.value);
+      case 'bool':
+        return e.value ? 'true' : 'false';
+      case 'var':
+        return this.vars.get(e.varId)?.name ?? '???';
+      case 'group':
+        return `(${this.expr(e.inner)})`;
+      case 'unary':
+        return e.op === 'neg' ? negate(this.expr(e.operand)) : `!${this.expr(e.operand)}`;
+      case 'binary': {
+        if (isConcat(e, this.vars)) return this.concat(e.left, e.right);
+        const op = e.op === 'e' ? '&&' : e.op === 'ou' ? '||' : e.op;
+        return `${this.expr(e.left)} ${op} ${this.expr(e.right)}`;
+      }
+    }
+  }
+
+  /** Junção de textos fora do cout. Pelo menos um lado precisa ser `string` de verdade. */
+  private concat(left: Expr, right: Expr): string {
+    const l = this.textPart(left);
+    const r = this.textPart(right);
+    if (!l.std && !r.std) {
+      l.code = unwrap(left).kind === 'char' || typeOf(left, this.vars) === 'caracter' ? `string(1, ${l.code})` : `string(${l.code})`;
+    }
+    return `${l.code} + ${r.code}`;
+  }
+
+  private textPart(e: Expr): { code: string; std: boolean } {
+    const t = typeOf(e, this.vars);
+    switch (t) {
+      case 'cadeia':
+        // Texto entre aspas é um "const char*", não uma string do C++.
+        return { code: this.expr(e), std: unwrap(e).kind !== 'text' };
+      case 'caracter':
+        return { code: this.expr(e), std: false };
+      case 'logico':
+        return { code: `string(${this.expr(e)} ? "verdadeiro" : "falso")`, std: true };
+      default:
+        if (t === 'real') this.realToString = true;
+        return { code: `to_string(${this.expr(e)})`, std: true };
+    }
+  }
+
+  /** Um valor no `cout <<`. */
+  coutItem(e: Expr): string {
+    if (typeOf(e, this.vars) === 'logico') return `(${this.expr(e)} ? "verdadeiro" : "falso")`;
+    return this.expr(e);
+  }
+}
+
+export function generateCpp(program: Program): GeneratedCode {
+  const vars = varLookup(program.variables);
+  const cx = new CppExprs(vars);
+  const out = new Writer();
+  const name = (id: string) => vars.get(id)?.name ?? '???';
+
+  const statement = (s: Statement): void => {
+    switch (s.kind) {
+      case 'read': {
+        const v = vars.get(s.varId);
+        const n = name(s.varId);
+        if (s.prompt) out.line(`cout << ${quoteText(s.prompt)};`, s.id);
+        if (v?.type === 'cadeia') out.line(`getline(cin >> ws, ${n});`, s.id);
+        else if (v?.type === 'logico') out.line(`{ string _resposta; cin >> _resposta; ${n} = _resposta == "verdadeiro"; }`, s.id);
+        else out.line(`cin >> ${n};`, s.id);
+        break;
+      }
+      case 'write': {
+        const items = s.parts.flatMap((p) => concatParts(p, vars)).map((p) => cx.coutItem(p));
+        if (!s.sameLine) items.push('endl');
+        out.line(`cout << ${items.join(' << ')};`, s.id);
+        break;
+      }
+      case 'assign':
+        out.line(`${name(s.varId)} = ${cx.expr(s.value)};`, s.id);
+        break;
+      case 'if':
+        out.line(`if (${cx.expr(s.cond)}) {`, s.id);
+        out.indented(() => s.then.forEach(statement));
+        if (s.else.length > 0) {
+          out.line('} else {', s.id);
+          out.indented(() => s.else.forEach(statement));
+        }
+        out.line('}', s.id);
+        break;
+      case 'while':
+        out.line(`while (${cx.expr(s.cond)}) {`, s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line('}', s.id);
+        break;
+      case 'for': {
+        const i = name(s.varId);
+        const cmp = s.step > 0 ? '<=' : '>=';
+        const inc = s.step === 1 ? `${i}++` : s.step === -1 ? `${i}--` : s.step > 0 ? `${i} += ${s.step}` : `${i} -= ${-s.step}`;
+        out.line(`for (${i} = ${cx.expr(s.from)}; ${i} ${cmp} ${cx.expr(s.to)}; ${inc}) {`, s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line('}', s.id);
+        break;
+      }
+    }
+  };
+
+  out.line('#include <iostream>', null, true);
+  out.line('#include <string>', null, true);
+  out.line('using namespace std;', null, true);
+  out.line('');
+  out.line('int main() {', null, true);
+  out.indented(() => {
+    for (const v of program.variables) out.line(`${CPP_TYPE[v.type]} ${v.name};`);
+    if (program.variables.length > 0) out.line('');
+    program.body.forEach(statement);
+    if (program.body.length > 0) out.line('');
+    out.line('return 0;', null, true);
+  });
+  out.line('}', null, true);
+
+  const notes: string[] = [];
+  if (writesReal(program, vars)) {
+    notes.push('O cout do C++ mostra os números reais de outro jeito: 7.0 aparece como 7, e 10.0 / 3 aparece como 3.33333.');
+  }
+  if (cx.realToString) notes.push('O to_string() do C++ escreve 6 casas decimais (7.5 vira 7.500000).');
+  return { language: 'cpp', lines: out.lines, notes };
+}

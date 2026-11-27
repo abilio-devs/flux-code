@@ -81,6 +81,9 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **Programa com problemas não executa** (a tela Executar manda arrumar no Montar) | Igual a um erro de compilação; evita execução com tipos errados |
 | 2026-11-27 | **Laço infinito:** a execução para depois de **100.000 passos** e aponta a repetição | O celular não trava e o aluno entende o que aconteceu |
 | 2026-11-27 | **Leia de número usa o teclado numérico do app** (dígitos, vírgula, sinal); logico usa dois botões; só cadeia/caracter abre o teclado do celular | Minimizar digitação; o teclado numérico do Android muitas vezes não tem o sinal de menos |
+| 2026-11-27 | **Python mantém `//` e `%`** (mesmo diferindo do C++ com números negativos) e a tela Código mostra um aviso quando o programa usa essas contas | Código parecido com o que o aluno vai escrever de verdade; `int(a / b)` e `math.fmod` confundiriam mais do que ajudam |
+| 2026-11-27 | **Para vira `range` no Python**, ou `while` quando o contador é usado fora do laço ou o corpo muda o contador ou o "até" | `range` é o Python de verdade; o `while` só aparece quando o `range` daria resultado diferente |
+| 2026-11-27 | **Variáveis declaradas no começo**, uma por linha e sem valor inicial (Portugol e C++); Python não declara | Igual à faixa de variáveis do editor; valor inicial esconderia o erro "ainda não tem valor" |
 | 2026-11-27 | **Para segue o C/Portugol:** o "até" é recalculado a cada volta e o contador termina em `até + 1` (ou `até - 1` com passo negativo) | É a semântica do Portugol Studio e do C++. O gerador Python precisa cuidar disso (ver §6) |
 
 ### Stack técnica (confirmada em 2026-11-27)
@@ -106,6 +109,7 @@ src/
     format.ts      expressão → texto estilo Portugol (usado nos blocos); nome curto do bloco (blockLabel)
     values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
     interpreter.ts interpretador passo a passo (classe Execution: console, teste de mesa, erros)
+    codegen/       geradores: portugol.ts, python.ts, cpp.ts (+ common.ts). Devolvem LINHAS com o id do bloco
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
     layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
@@ -119,10 +123,13 @@ src/
   run/           ← tela Executar
     RunScreen.tsx  fluxograma com o bloco atual, explicação do passo, controles (Passo, Executar/Pausar, velocidade)
     ConsoleView / TraceTable (teste de mesa) / InputPanel (entrada do Leia com teclado numérico próprio)
-  App.tsx        casca com as abas Montar / Executar / Código (Código ainda provisória)
+  code/          ← tela Código
+    CodeScreen.tsx fluxograma + código (abas Portugol/Python/C++), destaque bloco ↔ linha, copiar, avisos
+  App.tsx        casca com as abas Montar / Executar / Código (guarda a linguagem escolhida)
   ui.css         componentes visuais compartilhados (botões, fichas, campos, avisos, painéis)
 scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
 public/          ícones
+tests/           testes de equivalência (programs.ts + equivalence.test.ts; tsconfig próprio com tipos do Node)
 ```
 
 ### Comandos
@@ -130,6 +137,7 @@ public/          ícones
 |---|---|
 | `npm run dev` | servidor de desenvolvimento (porta 5173) |
 | `npm run test:run` | roda todos os testes uma vez (`npm test` fica observando) |
+| `npm run test:equiv` | testes de equivalência: roda o código gerado com Python e g++ de verdade (~20 s) |
 | `npm run typecheck` | checa os tipos |
 | `npm run build` | checa os tipos e gera `dist/` com o PWA |
 | `npm run preview` | serve o `dist/` (porta 4173), bom para testar o modo offline |
@@ -224,14 +232,19 @@ programa {
 | Cerimônia do C++ | `#include`, `int main()` | Mostrar esmaecido; destacar a lógica |
 | `nao` em Python | `not` é mais fraco que comparações em Python: `nao a == b` ≠ `not a == b` | O gerador Python põe parênteses: `(not a) == b` |
 | Juntar texto com número | `"Média: " + media` funciona em Portugol, mas não compila em C++ | Gerador C++ usa `to_string()` ou separa com `<<` |
-| Divisão inteira com negativo | `-7 / 2` = `-3` em C++/Portugol, mas `-7 // 2` = `-4` em Python | O interpretador segue o C++. O gerador Python precisa de `int(a / b)` (ou uma função auxiliar) quando pode haver negativo |
-| Resto com negativo | `-7 % 2` = `-1` em C++, mas `1` em Python | Interpretador segue o C++. Gerador Python: `math.fmod` ou função auxiliar |
-| Contador do Para depois do laço | `para i de 1 até 5`: em C++ `i` termina em 6; com `range` do Python termina em 5 | Se o programa usa o contador depois do laço, o gerador Python usa `while` em vez de `range` |
-| "Até" do Para recalculado | Em C++ a condição `i <= n` é testada a cada volta; o `range` do Python calcula `n` uma vez só | Se o corpo muda as variáveis do "até" ou o contador, o gerador Python usa `while` |
+| Divisão inteira com negativo | `-7 / 2` = `-3` em C++/Portugol, mas `-7 // 2` = `-4` em Python | O interpretador segue o C++. O Python continua com `//` (é o que o aluno vai usar na vida real) e a tela Código mostra um **aviso** quando o programa usa `/` ou `%` entre inteiros |
+| Resto com negativo | `-7 % 2` = `-1` em C++, mas `1` em Python | Interpretador segue o C++. Python continua com `%`, com o mesmo aviso da linha de cima |
+| Contador do Para depois do laço | `para i de 1 até 5`: em C++ `i` termina em 6; com `range` do Python termina em 5 | ✅ Se o programa usa o contador fora do laço, o gerador Python usa `while` em vez de `range` |
+| "Até" do Para recalculado | Em C++ a condição `i <= n` é testada a cada volta; o `range` do Python calcula `n` uma vez só | ✅ Se o corpo muda as variáveis do "até" ou o contador, o gerador Python usa `while` |
 | Escreva sem pular linha | Bloco com `sameLine` | Portugol sem `"\n"`; Python `print(..., end="")`; C++ sem `endl` |
-| Real em C++ | `cout << 7.0` mostra `7`, o app mostra `7.0` | Avisar na tela Código que o formato do real pode variar |
+| Real em C++ | `cout << 7.0` mostra `7`, o app mostra `7.0`; `to_string(7.5)` dá `7.500000` | ✅ Aviso na tela Código. Nos testes de equivalência, os números do C++ são comparados com 6 algarismos |
+| Logico na tela | `print(True)` mostra `True` e `cout << true` mostra `1` | ✅ Python: `"verdadeiro" if ok else "falso"`; C++: `(ok ? "verdadeiro" : "falso")` |
+| Real recebendo inteiro | Em Python `r = 7` continua inteiro e mostra `7` | ✅ Gerador Python escreve `r = 7.0` ou `float(a)` |
+| Ler texto com espaço | `cin >> nome` lê só "Ana" de "Ana Maria" | ✅ C++ usa `getline(cin >> ws, nome)` |
+| Ler logico | Não existe leitura direta de verdadeiro/falso | ✅ Python: `input() == "verdadeiro"`; C++ lê numa string e compara |
+| Menos de menos | `--a` é outro operador em C++ | ✅ Vira `-(-a)` |
 
-**Garantia de qualidade:** em desenvolvimento, testes automáticos geram Python/C++ de programas-exemplo, **rodam com Python e g++ reais** e comparam a saída com o interpretador do app.
+**Garantia de qualidade:** `npm run test:equiv` gera Python/C++ dos programas de `tests/programs.ts`, **roda com Python e g++ reais** e compara a saída com o interpretador do app (Python: igual letra por letra; C++: números com 6 algarismos). Linguagem que não estiver instalada é pulada. **Todo caso novo de armadilha ganha um programa em `tests/programs.ts`.**
 
 ---
 
@@ -315,3 +328,5 @@ programa {
 | 2026-11-27 | **Fase 2 concluída:** editor de fluxograma com layout próprio (Se, Enquanto, Para aninhados), inserir/editar/mover/apagar blocos, teclado de fichas com validação ao vivo, variáveis, desfazer/refazer, zoom por pinça, fontes offline. Testado no navegador em 375px: bugs do Enter abrindo painel de novo e do foco perdido com StrictMode corrigidos. 72 testes. |
 | 2026-11-27 | Commit da Fase 2. |
 | 2026-11-27 | **Fase 3 concluída:** interpretador próprio (`values.ts`, `interpreter.ts`) com semântica do Portugol Studio/C++ e erros para o aluno (divisão por zero, variável sem valor, inteiro grande demais, laço infinito). Tela Executar: bloco atual destacado com rolagem automática, explicação de cada passo (`media = (7.0 + 8.0) / 2 → 7.5`), Passo / Executar / Pausar / Recomeçar, 4 velocidades (inclusive "Na hora"), console, teste de mesa e entrada do Leia com teclado numérico próprio. Escreva ganhou "Pular linha no final". Testado no navegador em 375px (média, Para "Na hora", divisão por zero). 95 testes. |
+| 2026-11-27 | Commit da Fase 3. |
+| 2026-11-27 | **Fase 4 concluída:** geradores de Portugol, Python e C++ (`src/core/codegen`), cada linha ligada ao bloco. Tela Código: fluxograma + código com abas, destaque bloco ↔ linha nos dois sentidos, botão Copiar (com plano B para celular antigo) e avisos de diferença entre linguagens. Testes de equivalência (`npm run test:equiv`): 13 programas rodados com Python 3.14 e g++ 6.3 reais, saída igual à do interpretador. 113 testes de unidade + 39 de equivalência. |

@@ -1,0 +1,155 @@
+/**
+ * Programas de teste para a equivalência: cobrem sequência, decisão,
+ * repetição e as armadilhas da CLAUDE.md §6. Cada caso tem as entradas do Leia.
+ */
+import type { BinaryOp, DataType, Expr, Program, Statement, Variable } from '../src/core/ast';
+import { mediaDasNotas } from '../src/core/examples';
+
+export interface Case {
+  name: string;
+  program: Program;
+  inputs: string[];
+}
+
+// ---- atalhos para montar programas ----
+const v = (varId: string): Expr => ({ kind: 'var', varId });
+const int = (value: number): Expr => ({ kind: 'int', value });
+const real = (value: number): Expr => ({ kind: 'real', value });
+const txt = (value: string): Expr => ({ kind: 'text', value });
+const chr = (value: string): Expr => ({ kind: 'char', value });
+const bool = (value: boolean): Expr => ({ kind: 'bool', value });
+const op = (o: BinaryOp, left: Expr, right: Expr): Expr => ({ kind: 'binary', op: o, left, right });
+const grp = (inner: Expr): Expr => ({ kind: 'group', inner });
+const nao = (operand: Expr): Expr => ({ kind: 'unary', op: 'nao', operand });
+const neg = (operand: Expr): Expr => ({ kind: 'unary', op: 'neg', operand });
+
+let seq = 0;
+const id = () => `b${++seq}`;
+const leia = (varId: string, prompt?: string): Statement => (prompt ? { kind: 'read', id: id(), varId, prompt } : { kind: 'read', id: id(), varId });
+const escreva = (...parts: Expr[]): Statement => ({ kind: 'write', id: id(), parts });
+const escrevaJunto = (...parts: Expr[]): Statement => ({ kind: 'write', id: id(), parts, sameLine: true });
+const atrib = (varId: string, value: Expr): Statement => ({ kind: 'assign', id: id(), varId, value });
+const se = (cond: Expr, then: Statement[], senao: Statement[] = []): Statement => ({ kind: 'if', id: id(), cond, then, else: senao });
+const enquanto = (cond: Expr, body: Statement[]): Statement => ({ kind: 'while', id: id(), cond, body });
+const para = (varId: string, from: Expr, to: Expr, step: number, body: Statement[]): Statement => ({ kind: 'for', id: id(), varId, from, to, step, body });
+const variavel = (name: string, type: DataType): Variable => ({ id: name, name, type });
+const prog = (name: string, variables: Variable[], body: Statement[]): Program => ({ version: 1, name, variables, body });
+
+export const CASES: Case[] = [
+  { name: 'média aprovada', program: mediaDasNotas, inputs: ['7', '8'] },
+  { name: 'média reprovada', program: mediaDasNotas, inputs: ['6.5', '7'] },
+  {
+    name: 'par ou ímpar',
+    program: prog('Par ou ímpar', [variavel('n', 'inteiro')], [
+      leia('n', 'Número: '),
+      se(op('==', op('%', v('n'), int(2)), int(0)), [escreva(v('n'), txt(' é par'))], [escreva(v('n'), txt(' é ímpar'))]),
+    ]),
+    inputs: ['7'],
+  },
+  {
+    name: 'tabuada',
+    program: prog('Tabuada', [variavel('n', 'inteiro'), variavel('i', 'inteiro')], [
+      leia('n', 'Tabuada do: '),
+      para('i', int(1), int(10), 1, [escreva(v('n'), txt(' x '), v('i'), txt(' = '), op('*', v('n'), v('i')))]),
+    ]),
+    inputs: ['7'],
+  },
+  {
+    name: 'contagem regressiva',
+    program: prog('Contagem', [variavel('c', 'inteiro')], [
+      atrib('c', int(10)),
+      enquanto(op('>', v('c'), int(0)), [escrevaJunto(v('c'), txt(' ')), atrib('c', op('-', v('c'), int(1)))]),
+      escreva(txt('Fogo!')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'soma até digitar zero',
+    program: prog('Soma', [variavel('x', 'inteiro'), variavel('soma', 'inteiro')], [
+      atrib('soma', int(0)),
+      leia('x', 'Valor (0 para parar): '),
+      enquanto(op('!=', v('x'), int(0)), [atrib('soma', op('+', v('soma'), v('x'))), leia('x', 'Valor (0 para parar): ')]),
+      escreva(op('+', txt('Soma: '), v('soma'))),
+    ]),
+    inputs: ['3', '4', '-5', '0'],
+  },
+  {
+    name: 'contas com inteiro e real',
+    program: prog('Contas', [variavel('a', 'inteiro'), variavel('r', 'real')], [
+      atrib('a', op('/', int(7), int(2))),
+      escreva(txt('7 / 2 = '), v('a')),
+      atrib('r', op('/', real(7), int(2))),
+      escreva(txt('7.0 / 2 = '), v('r')),
+      escreva(txt('7 % 3 = '), op('%', int(7), int(3))),
+      atrib('r', int(5)),
+      escreva(txt('r = '), v('r')),
+      escreva(op('+', txt('Média: '), real(7.5))),
+      escreva(op('*', grp(op('+', int(2), int(3))), neg(int(4)))),
+      atrib('r', op('/', real(10), int(3))),
+      escreva(v('r')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'lógica e textos de verdadeiro/falso',
+    program: prog('Lógica', [variavel('ok', 'logico'), variavel('a', 'inteiro')], [
+      atrib('a', int(3)),
+      atrib('ok', op('e', op('>', v('a'), int(2)), nao(grp(op('==', v('a'), int(1)))))),
+      escreva(v('ok')),
+      escreva(op('+', txt('ok: '), v('ok'))),
+      escreva(op('==', nao(v('ok')), bool(false))),
+      escreva(op('==', grp(op('<', v('a'), int(5))), v('ok'))),
+      se(op('ou', bool(false), nao(v('ok'))), [escreva(txt('não'))], [escreva(txt('sim'))]),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'Para com passo negativo e contador depois do laço',
+    program: prog('Para', [variavel('i', 'inteiro')], [
+      para('i', int(10), int(1), -3, [escrevaJunto(v('i'), txt(' '))]),
+      escreva(txt('| depois: '), v('i')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'Para que muda o "até" dentro do laço',
+    program: prog('Para 2', [variavel('i', 'inteiro'), variavel('n', 'inteiro')], [
+      atrib('n', int(10)),
+      para('i', int(1), v('n'), 1, [escrevaJunto(v('i'), txt(' ')), atrib('n', op('-', v('n'), int(1)))]),
+      escreva(txt('')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'nome com espaço e caracter',
+    program: prog('Nome', [variavel('nome', 'cadeia'), variavel('c', 'caracter'), variavel('s', 'cadeia')], [
+      leia('nome', 'Nome: '),
+      leia('c', 'Continuar (S/N)? '),
+      atrib('s', op('+', op('+', txt('Olá, '), v('nome')), txt('!'))),
+      escreva(v('s')),
+      se(op('==', v('c'), chr('S')), [escreva(txt('Continuando...'))], [escreva(txt('Parando.'))]),
+      atrib('s', op('+', txt('a'), chr('b'))),
+      escreva(v('s'), txt(' '), op('+', txt('n = '), int(42))),
+    ]),
+    inputs: ['Ana Maria', 'S'],
+  },
+  {
+    name: 'leia logico',
+    program: prog('Leia lógico', [variavel('ok', 'logico')], [leia('ok', 'Aprovado? '), se(v('ok'), [escreva(txt('Parabéns!'))], [escreva(txt('Estude mais.'))])]),
+    inputs: ['verdadeiro'],
+  },
+  {
+    name: 'fatorial com Para e Se aninhados',
+    program: prog('Fatorial', [variavel('n', 'inteiro'), variavel('f', 'inteiro'), variavel('i', 'inteiro')], [
+      leia('n', 'n = '),
+      atrib('f', int(1)),
+      para('i', int(1), v('n'), 1, [
+        atrib('f', op('*', v('f'), v('i'))),
+        se(op('==', op('%', v('i'), int(2)), int(0)), [escrevaJunto(v('i'), txt(' é par; '))]),
+      ]),
+      escreva(txt('')),
+      escreva(txt('Fatorial: '), v('f')),
+    ]),
+    inputs: ['6'],
+  },
+];

@@ -41,20 +41,3 @@
   color: var(--accent);
   font-weight: 700;
 }
-
-/* ---- Telas provisórias ---- */
-.soon {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.soon__body {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
-  color: var(--ink-muted);
-}

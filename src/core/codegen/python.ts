@@ -1,0 +1,205 @@
+/**
+ * Gerador de Python 3. Cuidados (ver CLAUDE.md §6):
+ * - inteiro / inteiro vira `//`;
+ * - `not` é mais fraco que as comparações no Python: ganha parênteses;
+ * - comparações em sequência (`a < b == c`) encadeiam no Python: ganham parênteses;
+ * - texto + número precisa de `str()`;
+ * - `para` vira `range`, ou `while` quando o `range` daria resultado diferente.
+ */
+import { walkStatements, type DataType, type Expr, type ForStmt, type Program, type Statement } from '../ast';
+import { formatNumber, negate, quoteText } from '../format';
+import { varLookup, type VarLookup } from '../typecheck';
+import { COMPARISON, Writer, exprsOf, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
+
+type Ctx = 'top' | 'logic' | 'compare' | 'arith' | 'unary';
+
+const boolText = (code: string) => `"verdadeiro" if ${code} else "falso"`;
+
+export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
+  const py = (x: Expr, c: Ctx) => pyExpr(x, vars, c);
+  switch (e.kind) {
+    case 'int':
+      return String(e.value);
+    case 'real':
+      return formatNumber(e.value, true);
+    case 'text':
+    case 'char':
+      return quoteText(e.value);
+    case 'bool':
+      return e.value ? 'True' : 'False';
+    case 'var':
+      return vars.get(e.varId)?.name ?? '???';
+    case 'group':
+      return `(${py(e.inner, 'top')})`;
+    case 'unary': {
+      if (e.op === 'neg') return negate(py(e.operand, 'unary'));
+      const s = `not ${py(e.operand, 'unary')}`;
+      return ctx === 'top' || ctx === 'logic' ? s : `(${s})`;
+    }
+    case 'binary': {
+      if (e.op === 'e' || e.op === 'ou') {
+        const s = `${py(e.left, 'logic')} ${e.op === 'e' ? 'and' : 'or'} ${py(e.right, 'logic')}`;
+        return ctx === 'top' || ctx === 'logic' ? s : `(${s})`;
+      }
+      if (COMPARISON.includes(e.op)) {
+        const s = `${py(e.left, 'compare')} ${e.op} ${py(e.right, 'compare')}`;
+        return ctx === 'top' || ctx === 'logic' ? s : `(${s})`;
+      }
+      if (isConcat(e, vars)) return `${toStr(e.left, vars)} + ${toStr(e.right, vars)}`;
+      const ints = typeOf(e.left, vars) === 'inteiro' && typeOf(e.right, vars) === 'inteiro';
+      const op = e.op === '/' && ints ? '//' : e.op;
+      return `${py(e.left, 'arith')} ${op} ${py(e.right, 'arith')}`;
+    }
+  }
+}
+
+/** Uma parte de uma junção de textos, convertida para texto se precisar. */
+function toStr(e: Expr, vars: VarLookup): string {
+  const t = typeOf(e, vars);
+  if (t === 'cadeia' || t === 'caracter') return pyExpr(e, vars, 'arith');
+  if (t === 'logico') return `(${boolText(pyExpr(e, vars))})`;
+  return `str(${pyExpr(e, vars)})`;
+}
+
+function readCall(type: DataType, prompt: string | undefined): string {
+  const call = `input(${prompt ? quoteText(prompt) : ''})`;
+  switch (type) {
+    case 'inteiro':
+      return `int(${call})`;
+    case 'real':
+      return `float(${call})`;
+    case 'logico':
+      return `${call} == "verdadeiro"`;
+    default:
+      return call;
+  }
+}
+
+/**
+ * O `range` só equivale ao `para` do Portugol quando ninguém mexe no contador
+ * nem no "até" dentro do laço, e o contador não é lido depois do laço.
+ */
+function forNeedsWhile(program: Program, loop: ForStmt): boolean {
+  const watched = new Set([loop.varId]);
+  const collect = (e: Expr): void => {
+    if (e.kind === 'var') watched.add(e.varId);
+    else if (e.kind === 'unary') collect(e.operand);
+    else if (e.kind === 'group') collect(e.inner);
+    else if (e.kind === 'binary') {
+      collect(e.left);
+      collect(e.right);
+    }
+  };
+  collect(loop.to);
+  for (const s of walkStatements(loop.body)) {
+    if ((s.kind === 'assign' || s.kind === 'read' || s.kind === 'for') && watched.has(s.varId)) return true;
+  }
+  return readsOutside(program.body, loop);
+}
+
+function readsOutside(list: Statement[], loop: ForStmt): boolean {
+  const mentions = (e: Expr): boolean => {
+    switch (e.kind) {
+      case 'var':
+        return e.varId === loop.varId;
+      case 'unary':
+        return mentions(e.operand);
+      case 'group':
+        return mentions(e.inner);
+      case 'binary':
+        return mentions(e.left) || mentions(e.right);
+      default:
+        return false;
+    }
+  };
+  for (const s of list) {
+    if (s === loop) continue;
+    if (exprsOf(s).some(mentions)) return true;
+    const children = s.kind === 'if' ? [s.then, s.else] : s.kind === 'while' || s.kind === 'for' ? [s.body] : [];
+    if (children.some((c) => readsOutside(c, loop))) return true;
+  }
+  return false;
+}
+
+export function generatePython(program: Program): GeneratedCode {
+  const vars = varLookup(program.variables);
+  const out = new Writer();
+  const px = (e: Expr) => pyExpr(e, vars);
+  const name = (id: string) => vars.get(id)?.name ?? '???';
+
+  const block = (list: Statement[], owner: string) => {
+    out.indented(() => {
+      if (list.length === 0) out.line('pass', owner);
+      else list.forEach(statement);
+    });
+  };
+
+  const statement = (s: Statement): void => {
+    switch (s.kind) {
+      case 'read': {
+        const v = vars.get(s.varId);
+        out.line(`${name(s.varId)} = ${readCall(v?.type ?? 'cadeia', s.prompt)}`, s.id);
+        break;
+      }
+      case 'write': {
+        const args = s.parts.map((p) => (typeOf(p, vars) === 'logico' ? boolText(px(p)) : px(p)));
+        if (args.length > 1) args.push('sep=""');
+        if (s.sameLine) args.push('end=""');
+        out.line(`print(${args.join(', ')})`, s.id);
+        break;
+      }
+      case 'assign': {
+        const v = vars.get(s.varId);
+        let value = px(s.value);
+        // Variável real recebendo inteiro: no Python continuaria inteiro (mostraria 7 e não 7.0).
+        if (v?.type === 'real' && typeOf(s.value, vars) === 'inteiro') {
+          value = s.value.kind === 'int' ? formatNumber(s.value.value, true) : `float(${value})`;
+        }
+        out.line(`${name(s.varId)} = ${value}`, s.id);
+        break;
+      }
+      case 'if':
+        out.line(`if ${px(s.cond)}:`, s.id);
+        block(s.then, s.id);
+        if (s.else.length > 0) {
+          out.line('else:', s.id);
+          block(s.else, s.id);
+        }
+        break;
+      case 'while':
+        out.line(`while ${px(s.cond)}:`, s.id);
+        block(s.body, s.id);
+        break;
+      case 'for': {
+        const i = name(s.varId);
+        if (forNeedsWhile(program, s)) {
+          out.line(`${i} = ${px(s.from)}`, s.id);
+          out.line(`while ${i} ${s.step > 0 ? '<=' : '>='} ${pyExpr(s.to, vars, 'compare')}:`, s.id);
+          out.indented(() => {
+            s.body.forEach(statement);
+            out.line(s.step > 0 ? `${i} += ${s.step}` : `${i} -= ${-s.step}`, s.id);
+          });
+          break;
+        }
+        // O "até" é inclusivo: range(1, 11) conta de 1 a 10.
+        const delta = s.step > 0 ? 1 : -1;
+        const end =
+          s.to.kind === 'int' ? String(s.to.value + delta) : `${pyExpr(s.to, vars, 'arith')} ${delta > 0 ? '+' : '-'} 1`;
+        const step = s.step === 1 ? '' : `, ${s.step}`;
+        out.line(`for ${i} in range(${px(s.from)}, ${end}${step}):`, s.id);
+        block(s.body, s.id);
+        break;
+      }
+    }
+  };
+
+  if (program.body.length === 0) out.line('# (programa vazio)', null, true);
+  program.body.forEach(statement);
+
+  const notes: string[] = [];
+  if (usesIntOp(program, vars, ['/', '%'])) {
+    notes.push('Com números negativos, o // e o % do Python dão resultados diferentes do Portugol e do C++ (ex.: -7 // 2 dá -4, e não -3).');
+  }
+  if (readsType(program, vars, 'real')) notes.push('No Python, digite os números reais com ponto (7.5), e não com vírgula.');
+  return { language: 'python', lines: out.lines, notes };
+}

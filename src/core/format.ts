@@ -14,6 +14,11 @@ export function quoteText(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
+/** Sinal de menos na frente; --x viraria outro operador, então vira -(-x). */
+export function negate(operand: string): string {
+  return operand.startsWith('-') ? `-(${operand})` : `-${operand}`;
+}
+
 /** Nome mostrado quando a variável foi apagada. */
 export const MISSING_VAR_NAME = '???';
 
@@ -39,7 +44,8 @@ export function formatExpr(expr: Expr, vars: VarLookup, varText?: (varId: string
     case 'group':
       return `(${fx(expr.inner)})`;
     case 'unary':
-      return expr.op === 'neg' ? `-${fx(expr.operand)}` : `nao ${fx(expr.operand)}`;
+      if (expr.op === 'nao') return `nao ${fx(expr.operand)}`;
+      return negate(fx(expr.operand));
     case 'binary':
       return `${fx(expr.left)} ${expr.op} ${fx(expr.right)}`;
   }

@@ -22,6 +22,8 @@ interface Props {
   /** Bloco em execução (chave do nó: id do bloco, `inicio` ou `fim`). A tela rola até ele. */
   activeKey?: string | null;
   activeTone?: ActiveTone;
+  /** Começo do nome do bloco para leitores de tela (o que tocar faz). */
+  actionLabel?: string;
 }
 
 const NO_ERRORS: ReadonlySet<string> = new Set();
@@ -30,7 +32,7 @@ const NO_ERRORS: ReadonlySet<string> = new Set();
  * Fluxograma com rolagem nativa (arrastar com um dedo) e zoom com pinça,
  * Ctrl+roda do mouse ou os botões −/+.
  */
-export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run' }: Props) {
+export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', actionLabel = 'Editar bloco' }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(scale);
@@ -205,6 +207,7 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
                 selected={n.stmtId !== null && n.stmtId === selectedId}
                 error={n.stmtId !== null && errorIds.has(n.stmtId)}
                 active={n.key === activeKey ? activeTone : null}
+                actionLabel={actionLabel}
                 onSelect={onSelectBlock}
               />
             ))}
@@ -249,10 +252,11 @@ interface NodeProps {
   selected: boolean;
   error: boolean;
   active: ActiveTone | null;
+  actionLabel: string;
   onSelect?(id: string): void;
 }
 
-function Node({ node: n, selected, error, active, onSelect }: NodeProps) {
+function Node({ node: n, selected, error, active, actionLabel, onSelect }: NodeProps) {
   const style: CSSProperties = { left: n.x, top: n.y, width: n.w, height: n.h };
   const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}${active ? ` is-active is-active--${active}` : ''}`;
   const content = (
@@ -279,7 +283,7 @@ function Node({ node: n, selected, error, active, onSelect }: NodeProps) {
   const id = n.stmtId;
   const label = [n.title, n.code, n.sub].filter(Boolean).join(' ') + (error ? ' (tem um problema)' : '');
   return (
-    <button type="button" className={cls} style={style} aria-label={`Editar bloco: ${label}`} onClick={() => onSelect(id)}>
+    <button type="button" className={cls} style={style} aria-label={`${actionLabel}: ${label}`} onClick={() => onSelect(id)}>
       {content}
     </button>
   );

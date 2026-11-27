@@ -59,13 +59,20 @@
 - [ ] Validar no Portugol Webstudio as decisões de erro (variável sem valor, limite do inteiro, real ÷ 0)
 - [ ] Testar o teclado numérico e o teclado do celular (cadeia) num Android de verdade
 
-## Fase 4 — Geração de código
-- [ ] Gerador Portugol (estilo Portugol Studio)
-- [ ] Gerador Python
-- [ ] Gerador C++
-- [ ] Mapa linha ↔ bloco e destaque cruzado
-- [ ] Botão copiar código
-- [ ] Testes de equivalência: gerar, rodar com Python e g++ reais e comparar com o interpretador
+## Fase 4 — Geração de código ✅ (2026-11-27)
+- [x] Gerador Portugol (estilo Portugol Studio): `src/core/codegen/portugol.ts`
+- [x] Gerador Python: `python.ts` (`//`, `str()`, `range` ou `while`, parênteses do `not`)
+- [x] Gerador C++: `cpp.ts` (`<<` no cout, `to_string`, `getline`, verdadeiro/falso)
+- [x] Mapa linha ↔ bloco e destaque cruzado (tocar no bloco ou na linha)
+- [x] Botão copiar código
+- [x] Testes de equivalência: `npm run test:equiv` (13 programas, Python e g++ reais)
+- [x] Avisos na tela Código quando as linguagens dão resultados diferentes
+
+### Pendências descobertas na Fase 4
+- [ ] Mostrar a "cerimônia" do C++ recolhida (hoje só esmaecida)
+- [ ] Destacar no código a linha que está executando (ligar a tela Executar com a Código)
+- [ ] Caracter com acento (ex.: 'ç') não cabe num `char` do C++: avisar ou bloquear
+- [ ] Rodar `npm run test:equiv` também num Linux (g++ moderno) quando houver CI
 
 ## Fase 5 — Salvar e compartilhar
 - [ ] Salvar programas no celular (IndexedDB)

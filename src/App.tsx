@@ -3,6 +3,8 @@ import { mediaDasNotas } from './core/examples';
 import { EditorScreen } from './editor/EditorScreen';
 import { historyReducer, initHistory } from './editor/history';
 import { RunScreen } from './run/RunScreen';
+import { CodeScreen } from './code/CodeScreen';
+import type { CodeLanguage } from './core/codegen';
 import './App.css';
 
 type Tab = 'montar' | 'executar' | 'codigo';
@@ -31,13 +33,17 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 export function App() {
   const [history, dispatch] = useReducer(historyReducer, mediaDasNotas, initHistory);
   const [tab, setTab] = useState<Tab>('montar');
+  // Fica aqui (e não na tela Código) para a linguagem escolhida não se perder ao trocar de aba.
+  const [language, setLanguage] = useState<CodeLanguage>('portugol');
 
   return (
     <div className="shell">
       <div className="shell__screen">
         {tab === 'montar' && <EditorScreen history={history} dispatch={dispatch} />}
         {tab === 'executar' && <RunScreen program={history.present} onGoToEditor={() => setTab('montar')} />}
-        {tab === 'codigo' && <ComingSoon title="Código" text="O código em Portugol, Python e C++ chega na Fase 4." />}
+        {tab === 'codigo' && (
+          <CodeScreen program={history.present} language={language} onLanguage={setLanguage} onGoToEditor={() => setTab('montar')} />
+        )}
       </div>
       <nav className="tabbar" aria-label="Telas">
         {TABS.map((t) => (
@@ -55,21 +61,6 @@ export function App() {
           </button>
         ))}
       </nav>
-    </div>
-  );
-}
-
-function ComingSoon({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="soon">
-      <header className="topbar">
-        <div className="topbar__title">
-          <h1>{title}</h1>
-        </div>
-      </header>
-      <div className="soon__body">
-        <p>{text}</p>
-      </div>
     </div>
   );
 }

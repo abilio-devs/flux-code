@@ -25,7 +25,7 @@ const CPP = [
   'template', 'this', 'thread_local', 'throw', 'true', 'try', 'typedef', 'typeid', 'typename',
   'union', 'unsigned', 'using', 'virtual', 'void', 'volatile', 'wchar_t', 'while', 'xor', 'xor_eq',
   // Nomes usados pelo código C++ gerado
-  'std', 'cin', 'cout', 'endl', 'main', 'string', 'include', 'iostream', 'NULL',
+  'std', 'cin', 'cout', 'endl', 'main', 'string', 'include', 'iostream', 'NULL', 'getline', 'ws', 'to_string',
 ];
 
 const PYTHON = [

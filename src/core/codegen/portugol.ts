@@ -1,0 +1,76 @@
+/** Gerador de Portugol no estilo do Portugol Studio / Portugol Webstudio. */
+import type { Expr, Program, Statement } from '../ast';
+import { formatExpr, quoteText } from '../format';
+import { varLookup, type VarLookup } from '../typecheck';
+import { Writer, type GeneratedCode } from './common';
+
+/** `escreva("Aprovado\n")`: o "\n" entra no último texto, ou vira mais uma parte. */
+function writeArgs(parts: Expr[], newline: boolean, vars: VarLookup): string {
+  const texts = parts.map((p) => formatExpr(p, vars));
+  if (!newline) return texts.join(', ');
+  const last = parts[parts.length - 1];
+  if (last?.kind === 'text') {
+    texts[texts.length - 1] = `${quoteText(last.value).slice(0, -1)}\\n"`;
+    return texts.join(', ');
+  }
+  return [...texts, '"\\n"'].join(', ');
+}
+
+export function generatePortugol(program: Program): GeneratedCode {
+  const vars = varLookup(program.variables);
+  const out = new Writer();
+  const fx = (e: Expr) => formatExpr(e, vars);
+  const name = (id: string) => vars.get(id)?.name ?? '???';
+
+  const statement = (s: Statement): void => {
+    switch (s.kind) {
+      case 'read':
+        if (s.prompt) out.line(`escreva(${quoteText(s.prompt)})`, s.id);
+        out.line(`leia(${name(s.varId)})`, s.id);
+        break;
+      case 'write':
+        out.line(`escreva(${writeArgs(s.parts, !s.sameLine, vars)})`, s.id);
+        break;
+      case 'assign':
+        out.line(`${name(s.varId)} = ${fx(s.value)}`, s.id);
+        break;
+      case 'if':
+        out.line(`se (${fx(s.cond)}) {`, s.id);
+        out.indented(() => s.then.forEach(statement));
+        if (s.else.length > 0) {
+          out.line('} senao {', s.id);
+          out.indented(() => s.else.forEach(statement));
+        }
+        out.line('}', s.id);
+        break;
+      case 'while':
+        out.line(`enquanto (${fx(s.cond)}) {`, s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line('}', s.id);
+        break;
+      case 'for': {
+        const i = name(s.varId);
+        const cmp = s.step > 0 ? '<=' : '>=';
+        const inc = s.step === 1 ? `${i}++` : s.step === -1 ? `${i}--` : s.step > 0 ? `${i} += ${s.step}` : `${i} -= ${-s.step}`;
+        out.line(`para (${i} = ${fx(s.from)}; ${i} ${cmp} ${fx(s.to)}; ${inc}) {`, s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line('}', s.id);
+        break;
+      }
+    }
+  };
+
+  out.line('programa {', null, true);
+  out.indented(() => {
+    out.line('funcao inicio() {', null, true);
+    out.indented(() => {
+      for (const v of program.variables) out.line(`${v.type} ${v.name}`);
+      if (program.variables.length > 0 && program.body.length > 0) out.line('');
+      program.body.forEach(statement);
+    });
+    out.line('}', null, true);
+  });
+  out.line('}', null, true);
+
+  return { language: 'portugol', lines: out.lines, notes: [] };
+}

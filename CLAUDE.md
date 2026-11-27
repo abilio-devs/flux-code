@@ -72,6 +72,7 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **Interpretador próprio** executa a árvore no celular. Não roda Python nem C++ no aparelho | C++ exigiria compilador; Python (Pyodide) pesa ~10 MB. O código gerado é para ler, comparar e copiar |
 | 2026-11-27 | **PWA** (site instalável), offline, sem servidor no MVP | Abre por link/QR, sem loja, roda em Android fraco, funciona com Wi-Fi ruim |
 | 2026-11-27 | Pseudocódigo é só uma visualização: pode ganhar "estilo VisuAlg" no futuro sem mexer no resto | Flexibilidade para outros professores |
+| 2026-11-27 | **Git só local** (branch `main`, sem remoto/GitHub por enquanto). Commits em português, um por item ou fase concluída | Decisão do professor; criar remoto só se ele pedir |
 
 ### Stack técnica (confirmada em 2026-11-27)
 - **React 19 + TypeScript 7 + Vite 8** (Node 24)
@@ -92,8 +93,20 @@ src/
     reserved.ts    palavras reservadas de Portugol, C++ e Python
     validate.ts    validação do programa inteiro (problemas por bloco/variável)
     examples.ts    programas de exemplo (Média das notas)
+    edit.ts        operações IMUTÁVEIS de edição (inserir, trocar, apagar, mover blocos; variáveis)
+    format.ts      expressão → texto estilo Portugol (usado nos blocos)
     *.test.ts      testes ao lado de cada arquivo
-  App.tsx        tela provisória (o editor chega na Fase 2)
+  flow/          ← desenho do fluxograma
+    layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
+    FlowChart.tsx  desenha o layout; rolagem nativa + zoom (pinça, Ctrl+roda, botões)
+    Shape.tsx      formas dos blocos (oval, paralelogramo, retângulo, losango, hexágono)
+  editor/        ← tela Montar
+    EditorScreen.tsx  junta fluxograma, faixa de variáveis, desfazer/refazer e os painéis
+    history.ts     desfazer/refazer (reducer puro, até 100 passos)
+    blocks.ts      nomes/descrições dos blocos e o "rascunho" de bloco em edição
+    BlockPicker / BlockEditor / ExpressionKeyboard / VariableSheet / VarPicker / Sheet
+  App.tsx        casca com as abas Montar / Executar / Código (as duas últimas ainda provisórias)
+  ui.css         componentes visuais compartilhados (botões, fichas, campos, avisos, painéis)
 scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
 public/          ícones
 ```
@@ -116,6 +129,14 @@ O nome provisório **"Lógica em Fluxo"** está em `vite.config.ts` (manifesto),
 - Parênteses que o aluno colocou viram um nó **`group`** e são preservados no código gerado.
 - Precedência dos operadores = Portugol Studio / C: `ou` < `e` < `== !=` < `< <= > >=` < `+ -` < `* / %` < unários (`-`, `nao`).
 - Mensagens de erro são **para o aluno**: português simples, dizem o que falta e, quando dá, sugerem a correção.
+
+### Convenções da interface
+- Funções passadas ao `dispatch({ type: 'apply', update })` precisam ser **puras**: crie ids (`newId()`) e objetos ANTES de despachar (o StrictMode chama o reducer duas vezes).
+- **Foco inicial** de um painel: use o atributo `data-autofocus` no elemento, não o `autoFocus` do React (o StrictMode faz o painel perder o foco).
+- **Enter em campo de texto** que fecha um painel: sempre `e.preventDefault()`. Sem isso o mesmo Enter "clica" no botão que recebe o foco depois.
+- **Ligaduras desligadas** no app todo (`font-variant-ligatures: none`): a JetBrains Mono transformaria `>=` em `≥`, e o aluno precisa ver o que vai digitar no código.
+- Erro de **montagem** da expressão (parêntese aberto, operador sobrando) **bloqueia** o Pronto. Erro de **tipo** só avisa (em amarelo) e deixa salvar; o bloco fica marcado com "!" no fluxograma.
+- Alvos de toque ≥ 44px. O "+" mostra um círculo de 24px, mas a área de toque é de 44px.
 
 ---
 
@@ -225,6 +246,9 @@ programa {
 - [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...).
 
 ### Propostas do protótipo (validar com o professor)
+> **Já implementadas na Fase 2:** Leia com pergunta, variáveis no topo, hexágono roxo e validação ao vivo. Se o professor recusar alguma delas, é preciso mudar o código.
+> **Ainda não implementadas (Fase 3):** teste de mesa e explicação de cada passo.
+
 - [ ] **Leia com "pergunta" embutida:** o bloco Leia tem um texto opcional de pergunta e gera `escreva("...")` + `leia(x)` (em Python vira um `input("...")` só). Diminui o número de blocos.
 - [ ] **Variáveis numa faixa no topo do editor** (fichas com nome e tipo), sem bloco de declaração no fluxograma. As declarações aparecem só no código gerado.
 - [ ] **Hexágono roxo para repetição** (Enquanto / Para), como no Flowgorithm.
@@ -263,3 +287,5 @@ programa {
 |---|---|
 | 2026-11-27 | Concepção do projeto, decisões iniciais, criação do CLAUDE.md e do ROADMAP.md, protótipo visual das telas |
 | 2026-11-27 | **Fase 1 concluída:** projeto Vite + React + TS, PWA (manifesto, ícones, service worker, verificado no navegador), núcleo em `src/core` (árvore de blocos, fichas → expressão, tipos, nomes, validação), 41 testes passando. As propostas do protótipo ainda não foram validadas pelo professor; o `prompt` do Leia já está no modelo como opcional. |
+| 2026-11-27 | Git iniciado (só local). Primeiro commit da Fase 1. |
+| 2026-11-27 | **Fase 2 concluída:** editor de fluxograma com layout próprio (Se, Enquanto, Para aninhados), inserir/editar/mover/apagar blocos, teclado de fichas com validação ao vivo, variáveis, desfazer/refazer, zoom por pinça, fontes offline. Testado no navegador em 375px: bugs do Enter abrindo painel de novo e do foco perdido com StrictMode corrigidos. 72 testes. |

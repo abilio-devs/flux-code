@@ -24,17 +24,24 @@
 - [x] Fichas → expressão (parser com precedência e mensagens de erro): `src/core/tokens.ts`
 - [x] Validação do programa inteiro: `src/core/validate.ts`
 - [x] Configurar testes (Vitest): 41 testes passando
-- [ ] Hospedar as fontes Inter e JetBrains Mono no próprio app (para funcionar offline); hoje cai na fonte do sistema
+- [x] Hospedar as fontes Inter e JetBrains Mono no próprio app (feito na Fase 2, via `@fontsource`, só subconjunto latino)
 
-## Fase 2 — Editor de fluxograma
-- [ ] Desenhar a árvore como fluxograma SVG (layout de cima para baixo)
-- [ ] Inserir bloco pelo "+" entre blocos
-- [ ] Editar e excluir bloco (folha de baixo / bottom sheet)
-- [ ] Declarar variáveis (nome + tipo)
-- [ ] Teclado de fichas para montar expressões
-- [ ] Blocos Se/Senão, Enquanto e Para com ramos aninhados
-- [ ] Zoom e rolagem do fluxograma com o dedo
-- [ ] Desfazer / refazer
+## Fase 2 — Editor de fluxograma ✅ (2026-11-27)
+- [x] Desenhar a árvore como fluxograma SVG (layout de cima para baixo): `src/flow/layout.ts` + `FlowChart.tsx`
+- [x] Inserir bloco pelo "+" entre blocos (inclusive dentro de Se e laços)
+- [x] Editar, mover (subir/descer) e apagar bloco no painel de baixo; apagar bloco com blocos dentro pede confirmação
+- [x] Declarar variáveis (nome + tipo), editar, apagar (bloqueado se estiver em uso); criar variável sem sair do bloco
+- [x] Teclado de fichas para montar expressões, com abas Contas/Comparar e validação ao vivo
+- [x] Blocos Se/Senão, Enquanto e Para com ramos aninhados
+- [x] Zoom e rolagem com o dedo (pinça), Ctrl+roda e botões −/100%/+; abre ajustado à largura da tela
+- [x] Desfazer / refazer (até 100 passos)
+- [x] Problemas aparecem no bloco (borda vermelha + "!") e numa pílula "N problemas" que leva ao primeiro
+
+### Pendências descobertas na Fase 2
+- [ ] Hoje o app sempre abre com o exemplo e **perde as edições ao recarregar** (salvar chega na Fase 5; avaliar um salvamento automático simples antes)
+- [ ] Mover bloco só funciona dentro da mesma lista (não dá para tirar um bloco de dentro de um Se, por exemplo)
+- [ ] Renomear o programa
+- [ ] Testar em celular Android de verdade (pinça e teclado do sistema foram testados só em simulação)
 
 ## Fase 3 — Interpretador e execução
 - [ ] Avaliador de expressões (com a semântica do Portugol Studio)

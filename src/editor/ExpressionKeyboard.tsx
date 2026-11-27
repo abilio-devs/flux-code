@@ -1,0 +1,279 @@
+import { useId, useMemo, useState } from 'react';
+import type { BinaryOp, DataType, Expr, Variable } from '../core/ast';
+import { quoteText } from '../core/format';
+import { exprToTokens, parseTokens, type ParseResult, type Token } from '../core/tokens';
+import { assignMessage, canAssign, inferType, varLookup, type VarLookup } from '../core/typecheck';
+import { PanelHeader, Sheet } from './Sheet';
+
+/** O que se espera do resultado, para avisar o aluno se não bater. */
+export type Expectation =
+  | { mode: 'assign'; type: DataType; name: string }
+  | { mode: 'exact'; type: DataType; message: string };
+
+interface Props {
+  title: string;
+  /** Texto fixo antes das fichas, ex.: "media =". */
+  prefix?: string;
+  variables: readonly Variable[];
+  initial: Expr | null;
+  expect?: Expectation;
+  onDone(expr: Expr): void;
+  onCancel(): void;
+}
+
+type Tone = 'neutral' | 'ok' | 'warn' | 'err';
+type Tab = 'contas' | 'comparar';
+type OpKey = BinaryOp | 'nao';
+
+const OP_NAMES: Record<OpKey, string> = {
+  '+': 'mais',
+  '-': 'menos',
+  '*': 'vezes',
+  '/': 'dividido por',
+  '%': 'resto da divisão',
+  '==': 'igual a',
+  '!=': 'diferente de',
+  '<': 'menor que',
+  '<=': 'menor ou igual a',
+  '>': 'maior que',
+  '>=': 'maior ou igual a',
+  e: 'e',
+  ou: 'ou',
+  nao: 'não',
+};
+
+const MATH_OPS: OpKey[] = ['+', '-', '*', '/', '%'];
+const COMPARE_OPS: OpKey[] = ['==', '!=', '<', '<=', '>', '>='];
+const LOGIC_OPS: OpKey[] = ['e', 'ou', 'nao'];
+const DIGITS = ['7', '8', '9', 'BK', '4', '5', '6', '.', '1', '2', '3', '0'] as const;
+
+function tokenLabel(t: Token, vars: VarLookup): string {
+  switch (t.kind) {
+    case 'var':
+      return vars.get(t.varId)?.name ?? '???';
+    case 'number':
+      return t.text;
+    case 'text':
+      return quoteText(t.value);
+    case 'char':
+      return `'${t.value}'`;
+    case 'bool':
+      return t.value ? 'verdadeiro' : 'falso';
+    case 'op':
+      return t.op;
+    case 'lparen':
+      return '(';
+    case 'rparen':
+      return ')';
+  }
+}
+
+function tokenClass(t: Token): string {
+  switch (t.kind) {
+    case 'var':
+      return 'tok--var';
+    case 'number':
+      return 'tok--num';
+    case 'text':
+    case 'char':
+      return 'tok--text';
+    case 'bool':
+      return 'tok--bool';
+    case 'op':
+      return 'tok--op';
+    default:
+      return 'tok--paren';
+  }
+}
+
+function statusOf(parsed: ParseResult, vars: VarLookup, expect?: Expectation): { tone: Tone; text: string } {
+  if (!parsed.ok) return { tone: parsed.empty ? 'neutral' : 'err', text: parsed.message };
+  const t = inferType(parsed.expr, vars);
+  if (!t.ok) return { tone: 'warn', text: t.message };
+  if (expect?.mode === 'assign' && !canAssign(expect.type, t.type)) {
+    return { tone: 'warn', text: assignMessage(expect.name, expect.type, t.type) };
+  }
+  if (expect?.mode === 'exact' && t.type !== expect.type) {
+    return { tone: 'warn', text: `${expect.message}, mas o resultado é do tipo ${t.type}.` };
+  }
+  return { tone: 'ok', text: `Tudo certo! O resultado é do tipo ${t.type}.` };
+}
+
+/**
+ * Teclado de fichas: o aluno monta a expressão tocando em variáveis, números e
+ * operadores. O teclado do celular só aparece para escrever um texto.
+ */
+export function ExpressionKeyboard({ title, prefix, variables, initial, expect, onDone, onCancel }: Props) {
+  const vars = useMemo(() => varLookup(variables), [variables]);
+  const [tokens, setTokens] = useState<Token[]>(() => (initial ? exprToTokens(initial) : []));
+  const [tab, setTab] = useState<Tab>(expect?.type === 'logico' ? 'comparar' : 'contas');
+  const [textDraft, setTextDraft] = useState<string | null>(null);
+  const textId = useId();
+
+  const parsed = parseTokens(tokens);
+  const status = statusOf(parsed, vars, expect);
+
+  const push = (t: Token) => setTokens((ts) => [...ts, t]);
+  const digit = (d: string) =>
+    setTokens((ts) => {
+      const last = ts[ts.length - 1];
+      if (last?.kind === 'number') {
+        if (d === '.' && last.text.includes('.')) return ts;
+        return [...ts.slice(0, -1), { kind: 'number', text: last.text + d }];
+      }
+      return [...ts, { kind: 'number', text: d === '.' ? '0.' : d }];
+    });
+  const backspace = () =>
+    setTokens((ts) => {
+      const last = ts[ts.length - 1];
+      if (!last) return ts;
+      if (last.kind === 'number' && last.text.length > 1) return [...ts.slice(0, -1), { kind: 'number', text: last.text.slice(0, -1) }];
+      return ts.slice(0, -1);
+    });
+  const confirmText = () => {
+    if (textDraft !== null) push({ kind: 'text', value: textDraft });
+    setTextDraft(null);
+  };
+
+  const opKey = (op: OpKey) => (
+    <button key={op} type="button" className="key key--op" aria-label={OP_NAMES[op]} onClick={() => push({ kind: 'op', op })}>
+      {op}
+    </button>
+  );
+  const parens = [
+    <button key="(" type="button" className="key key--op" aria-label="abre parêntese" onClick={() => push({ kind: 'lparen' })}>
+      (
+    </button>,
+    <button key=")" type="button" className="key key--op" aria-label="fecha parêntese" onClick={() => push({ kind: 'rparen' })}>
+      )
+    </button>,
+  ];
+
+  return (
+    <Sheet label={title} onClose={onCancel} variant="full">
+      <PanelHeader
+        title={title}
+        onClose={onCancel}
+        onDone={() => parsed.ok && onDone(parsed.expr)}
+        doneDisabled={!parsed.ok}
+      />
+
+      <div className="expr">
+        <div className="expr__display" aria-label="Expressão montada" aria-live="polite">
+          {prefix && <span className="expr__prefix">{prefix}</span>}
+          {tokens.map((t, i) => (
+            <span key={i} className={`tok ${tokenClass(t)}`}>
+              {tokenLabel(t, vars)}
+            </span>
+          ))}
+          <span className="expr__cursor" aria-hidden="true" />
+        </div>
+        <p className={`status status--${status.tone}`} role="status">
+          {status.text}
+        </p>
+      </div>
+
+      <div className="keyboard" aria-label="Teclado de fichas">
+        {textDraft !== null ? (
+          <div className="keyboard__text">
+            <label htmlFor={textId} className="field__label">
+              Texto
+            </label>
+            <input
+              id={textId}
+              className="input"
+              value={textDraft}
+              onChange={(e) => setTextDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  confirmText();
+                }
+              }}
+              placeholder="ex.: Aprovado"
+              autoFocus
+              enterKeyHint="done"
+            />
+            <div className="keyboard__row keyboard__row--2">
+              <button type="button" className="key key--alt" onClick={() => setTextDraft(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="key key--accent" onClick={confirmText}>
+                Inserir texto
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="keyboard__vars" role="group" aria-label="Variáveis">
+              {variables.length === 0 && <span className="keyboard__empty">Ainda não há variáveis.</span>}
+              {variables.map((v) => (
+                <button key={v.id} type="button" className="key key--var" aria-label={`Variável ${v.name}`} onClick={() => push({ kind: 'var', varId: v.id })}>
+                  {v.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="seg" role="tablist" aria-label="Tipo de operador">
+              {(['contas', 'comparar'] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} className={`seg__btn${tab === t ? ' is-on' : ''}`} onClick={() => setTab(t)}>
+                  {t === 'contas' ? 'Contas' : 'Comparar'}
+                </button>
+              ))}
+            </div>
+
+            {tab === 'contas' ? (
+              <>
+                <div className="keyboard__row keyboard__row--7">
+                  {MATH_OPS.map(opKey)}
+                  {parens}
+                </div>
+                <p className="keyboard__hint">* multiplica · / divide · % dá o resto da divisão</p>
+              </>
+            ) : (
+              <>
+                <div className="keyboard__row keyboard__row--6">{COMPARE_OPS.map(opKey)}</div>
+                <div className="keyboard__row keyboard__row--5">
+                  {LOGIC_OPS.map(opKey)}
+                  {parens}
+                </div>
+              </>
+            )}
+
+            <div className="keyboard__row keyboard__row--4">
+              {DIGITS.map((d) =>
+                d === 'BK' ? (
+                  <button key={d} type="button" className="key key--alt" aria-label="Apagar a última ficha" onClick={backspace}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
+                      <path d="M21 5H9l-6 7 6 7h12a1 1 0 001-1V6a1 1 0 00-1-1z" />
+                      <path d="M17 9.5l-5 5M12 9.5l5 5" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button key={d} type="button" className="key key--num" aria-label={d === '.' ? 'ponto decimal' : d} onClick={() => digit(d)}>
+                    {d}
+                  </button>
+                ),
+              )}
+            </div>
+
+            <div className="keyboard__row keyboard__row--4">
+              <button type="button" className="key key--plain" aria-label="Inserir um texto (abre o teclado do celular)" onClick={() => setTextDraft('')}>
+                “ ” Texto
+              </button>
+              <button type="button" className="key key--bool" onClick={() => push({ kind: 'bool', value: true })}>
+                verdadeiro
+              </button>
+              <button type="button" className="key key--bool" onClick={() => push({ kind: 'bool', value: false })}>
+                falso
+              </button>
+              <button type="button" className="key key--alt" onClick={() => setTokens([])}>
+                Limpar
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}

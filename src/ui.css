@@ -1,0 +1,361 @@
+/* Componentes visuais compartilhados entre as telas. */
+
+.stroke-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Barra do topo ---- */
+.topbar {
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar__title h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar__title span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* ---- Botões ---- */
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.icon-btn:not(:disabled):hover {
+  background: #f0f2f5;
+}
+
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn--primary {
+  min-height: 40px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.btn--soft {
+  background: #f0f2f5;
+  color: var(--ink);
+}
+
+.btn--danger {
+  background: var(--err-stroke);
+  color: #ffffff;
+}
+
+.btn--danger-soft {
+  background: var(--err-bg);
+  color: var(--err-ink);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn--small {
+  min-height: 36px;
+  font-size: 14px;
+  align-self: flex-start;
+}
+
+/* ---- Fichas ---- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chip {
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chip code {
+  font-family: var(--font-code);
+  font-weight: 600;
+}
+
+.chip__type {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.chip--var {
+  border: 1px solid var(--chip-var-border);
+  background: var(--chip-var-bg);
+  color: var(--chip-var-ink);
+}
+
+.chip--var.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.chip--var.has-error {
+  border: 2px solid var(--err-stroke);
+}
+
+.chip--new {
+  border: 1.5px dashed var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---- Campos ---- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field__label {
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.field__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.field__hint.is-error {
+  color: var(--err-ink);
+  font-weight: 500;
+}
+
+.input {
+  height: 48px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid #c8ccd4;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático do iOS */
+}
+
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.input--code {
+  font-family: var(--font-code);
+  font-weight: 600;
+}
+
+.input.has-error {
+  border-color: var(--err-stroke);
+}
+
+/* ---- Avisos ---- */
+.status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.status--neutral { background: var(--neutral-bg); color: var(--neutral-ink); }
+.status--ok { background: var(--ok-bg); color: var(--ok-ink); }
+.status--warn { background: var(--warn-bg); color: var(--warn-ink); }
+.status--err { background: var(--err-bg); color: var(--err-ink); }
+
+/* ---- Painéis (Sheet) ---- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.overlay--sheet {
+  background: rgba(20, 24, 33, 0.45);
+}
+
+.overlay--full {
+  background: var(--bg);
+}
+
+.panel {
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.panel--sheet {
+  max-height: 92dvh;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 24px rgba(20, 24, 33, 0.18);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel--full {
+  height: 100dvh;
+  max-width: none;
+  background: var(--bg);
+}
+
+.panel__handle {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin: 10px 0 2px;
+  border-radius: 2px;
+  background: #c8ccd4;
+  flex-shrink: 0;
+}
+
+.panel__header {
+  min-height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  background: var(--surface);
+}
+
+.panel--full .panel__header {
+  border-bottom: 1px solid var(--border);
+}
+
+.panel__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel__title h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel__intro {
+  padding: 8px 16px 4px;
+}
+
+.panel__intro h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.panel__intro p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.panel__body {
+  padding: 8px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Formas pequenas usadas como ícone */
+.shape--mini > * {
+  stroke-width: 2;
+}

@@ -8,6 +8,7 @@
  * então o gerador precisa pôr parênteses (ex.: `nao a == b` → `(not a) == b`).
  */
 import type { BinaryOp, Expr } from './ast';
+import { formatNumber } from './format';
 
 export type Token =
   | { kind: 'var'; varId: string }
@@ -151,11 +152,6 @@ export function parseTokens(tokens: readonly Token[]): ParseResult {
   }
 }
 
-function numberText(value: number, real: boolean): string {
-  const s = String(value);
-  return real && Number.isInteger(value) ? value.toFixed(1) : s;
-}
-
 /**
  * Converte uma expressão de volta em fichas (para o aluno editar).
  * `parseTokens(exprToTokens(e))` devolve `e` quando `e` veio do parser.
@@ -163,10 +159,10 @@ function numberText(value: number, real: boolean): string {
 export function exprToTokens(expr: Expr, out: Token[] = []): Token[] {
   switch (expr.kind) {
     case 'int':
-      out.push({ kind: 'number', text: numberText(expr.value, false) });
+      out.push({ kind: 'number', text: formatNumber(expr.value, false) });
       break;
     case 'real':
-      out.push({ kind: 'number', text: numberText(expr.value, true) });
+      out.push({ kind: 'number', text: formatNumber(expr.value, true) });
       break;
     case 'text':
       out.push({ kind: 'text', value: expr.value });

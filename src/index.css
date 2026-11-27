@@ -23,10 +23,28 @@
   --term-fill: #e8eaef;
   --term-stroke: #5b6272;
 
+  --edge: #9aa1b0;
+  --yes-bg: #ddf3ee;
+  --yes-ink: #0e4d3e;
+  --no-bg: #fde2e2;
+  --no-ink: #8a1c1c;
+
   --ok-bg: #ddf3ee;
   --ok-ink: #0e4d3e;
+  --warn-bg: #fff4d6;
+  --warn-ink: #5c4300;
   --err-bg: #fde2e2;
   --err-ink: #8a1c1c;
+  --err-stroke: #c8322f;
+  --neutral-bg: #e8eaef;
+  --neutral-ink: #3a4050;
+
+  --chip-var-bg: #eef3ff;
+  --chip-var-border: #c9d6ff;
+  --chip-var-ink: #15306f;
+  --key-bg: #ffffff;
+  --key-alt-bg: #d3d8e0;
+  --keyboard-bg: #e4e7ec;
 
   --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-code: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -43,6 +61,11 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
+}
+
+html {
+  /* Sem ligaduras: ">=" precisa aparecer como ">=" (e não "≥"), igual ao que se digita no código. */
+  font-variant-ligatures: none;
 }
 
 body {

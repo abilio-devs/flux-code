@@ -1,0 +1,123 @@
+/**
+ * Informações dos tipos de bloco e o "rascunho" usado enquanto o aluno edita
+ * um bloco (campos podem estar vazios até ele terminar).
+ */
+import type { DataType, Expr, Statement, StatementKind, Variable } from '../core/ast';
+import type { ShapeKind } from '../flow/layout';
+
+export interface BlockInfo {
+  name: string;
+  description: string;
+  shape: ShapeKind;
+}
+
+export const BLOCK_INFO: Record<StatementKind, BlockInfo> = {
+  read: { name: 'Leia', description: 'O usuário digita um valor', shape: 'io' },
+  write: { name: 'Escreva', description: 'Mostra uma mensagem na tela', shape: 'io' },
+  assign: { name: 'Atribuição', description: 'Calcula e guarda numa variável', shape: 'process' },
+  if: { name: 'Se / Senão', description: 'Escolhe entre dois caminhos', shape: 'decision' },
+  while: { name: 'Enquanto', description: 'Repete enquanto a condição for verdadeira', shape: 'loop' },
+  for: { name: 'Para', description: 'Repete um número certo de vezes', shape: 'loop' },
+};
+
+export const BLOCK_ORDER: readonly StatementKind[] = ['read', 'write', 'assign', 'if', 'while', 'for'];
+
+export interface TypeInfo {
+  label: string;
+  description: string;
+  examples: string;
+}
+
+export const TYPE_INFO: Record<DataType, TypeInfo> = {
+  inteiro: { label: 'inteiro', description: 'Números sem vírgula', examples: 'idade, quantidade, ano' },
+  real: { label: 'real', description: 'Números com casas decimais', examples: 'nota, preço, altura' },
+  cadeia: { label: 'cadeia', description: 'Textos', examples: 'nome, cidade, frase' },
+  caracter: { label: 'caracter', description: 'Uma letra ou símbolo só', examples: 'opção (S/N), turma' },
+  logico: { label: 'logico', description: 'Verdadeiro ou falso', examples: 'aprovado, ligado' },
+};
+
+export interface Draft {
+  kind: StatementKind;
+  varId: string | null;
+  prompt: string;
+  parts: Expr[];
+  value: Expr | null;
+  cond: Expr | null;
+  from: Expr | null;
+  to: Expr | null;
+  step: number;
+}
+
+export function emptyDraft(kind: StatementKind, variables: readonly Variable[]): Draft {
+  return {
+    kind,
+    varId: kind === 'for' ? (variables.find((v) => v.type === 'inteiro')?.id ?? null) : null,
+    prompt: '',
+    parts: [],
+    value: null,
+    cond: null,
+    from: { kind: 'int', value: 1 },
+    to: { kind: 'int', value: 10 },
+    step: 1,
+  };
+}
+
+export function draftFromStatement(stmt: Statement): Draft {
+  const d: Draft = { ...emptyDraft(stmt.kind, []), from: null, to: null };
+  switch (stmt.kind) {
+    case 'read':
+      return { ...d, varId: stmt.varId, prompt: stmt.prompt ?? '' };
+    case 'write':
+      return { ...d, parts: stmt.parts };
+    case 'assign':
+      return { ...d, varId: stmt.varId, value: stmt.value };
+    case 'if':
+    case 'while':
+      return { ...d, cond: stmt.cond };
+    case 'for':
+      return { ...d, varId: stmt.varId, from: stmt.from, to: stmt.to, step: stmt.step };
+  }
+}
+
+export type DraftResult = { ok: true; stmt: Statement } | { ok: false; missing: string };
+
+/**
+ * Transforma o rascunho num bloco de verdade. `base` é o bloco que está sendo
+ * editado: os blocos de dentro dele (corpo do laço, caminhos do Se) são mantidos.
+ */
+export function draftToStatement(d: Draft, id: string, base?: Statement): DraftResult {
+  const missing = (msg: string): DraftResult => ({ ok: false, missing: msg });
+  switch (d.kind) {
+    case 'read': {
+      if (!d.varId) return missing('Escolha em qual variável guardar o valor digitado.');
+      const stmt: Statement = { kind: 'read', id, varId: d.varId };
+      if (d.prompt.trim() !== '') stmt.prompt = d.prompt;
+      return { ok: true, stmt };
+    }
+    case 'write':
+      if (d.parts.length === 0) return missing('Adicione pelo menos um valor para mostrar na tela.');
+      return { ok: true, stmt: { kind: 'write', id, parts: d.parts } };
+    case 'assign':
+      if (!d.varId) return missing('Escolha a variável que vai guardar o resultado.');
+      if (!d.value) return missing('Monte o valor (o cálculo) que vai ser guardado.');
+      return { ok: true, stmt: { kind: 'assign', id, varId: d.varId, value: d.value } };
+    case 'if':
+      if (!d.cond) return missing('Monte a condição do Se.');
+      return {
+        ok: true,
+        stmt: { kind: 'if', id, cond: d.cond, then: base?.kind === 'if' ? base.then : [], else: base?.kind === 'if' ? base.else : [] },
+      };
+    case 'while':
+      if (!d.cond) return missing('Monte a condição do Enquanto.');
+      return { ok: true, stmt: { kind: 'while', id, cond: d.cond, body: base?.kind === 'while' ? base.body : [] } };
+    case 'for':
+      if (!d.varId) return missing('Escolha a variável que vai contar as repetições (tipo inteiro).');
+      if (!d.from) return missing('Escolha onde a contagem começa.');
+      if (!d.to) return missing('Escolha onde a contagem termina.');
+      if (!Number.isInteger(d.step) || d.step === 0) return missing('O passo precisa ser diferente de zero.');
+      return {
+        ok: true,
+        stmt: { kind: 'for', id, varId: d.varId, from: d.from, to: d.to, step: d.step, body: base?.kind === 'for' ? base.body : [] },
+      };
+  }
+}

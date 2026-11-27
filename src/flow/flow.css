@@ -1,0 +1,281 @@
+.flow {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+.flow__viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Um dedo rola; a pinça é tratada pelo componente. */
+  touch-action: pan-x pan-y;
+}
+
+.flow__sizer {
+  margin: 0 auto;
+  position: relative;
+}
+
+.flow__canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* ---- Linhas ---- */
+.flow__edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.flow__edges polyline {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.flow__arrowhead {
+  fill: var(--edge);
+}
+
+/* ---- Rótulos Sim/Não ---- */
+.flow__label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.flow__label--yes {
+  background: var(--yes-bg);
+  color: var(--yes-ink);
+}
+
+.flow__label--no {
+  background: var(--no-bg);
+  color: var(--no-ink);
+}
+
+/* ---- Blocos ---- */
+.flow__node {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.25;
+  cursor: default;
+}
+
+button.flow__node {
+  cursor: pointer;
+}
+
+button.flow__node:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.flow__node .shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.flow__node .shape > * {
+  stroke-width: 2;
+  transition: stroke-width 120ms;
+}
+
+.shape--terminal > * { fill: var(--term-fill); stroke: var(--term-stroke); }
+.shape--io > * { fill: var(--io-fill); stroke: var(--io-stroke); }
+.shape--process > * { fill: var(--proc-fill); stroke: var(--proc-stroke); }
+.shape--decision > * { fill: var(--dec-fill); stroke: var(--dec-stroke); }
+.shape--loop > * { fill: var(--loop-fill); stroke: var(--loop-stroke); }
+
+.flow__node--io { color: var(--io-ink); }
+.flow__node--process { color: var(--proc-ink); }
+.flow__node--decision { color: var(--dec-ink); }
+.flow__node--loop { color: var(--loop-ink); }
+
+.flow__node.is-selected .shape {
+  filter: drop-shadow(0 0 6px rgba(36, 87, 214, 0.6));
+}
+
+.flow__node.is-selected .shape > * {
+  stroke-width: 3.5;
+}
+
+.flow__node.has-error .shape > * {
+  stroke: var(--err-stroke);
+  stroke-width: 3;
+}
+
+.flow__text {
+  position: relative;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+/* Paralelogramo e hexágono têm as pontas inclinadas: menos espaço útil. */
+.flow__node--io .flow__text,
+.flow__node--loop .flow__text {
+  max-width: calc(100% - 40px);
+}
+
+.flow__node--decision .flow__text {
+  max-width: 64%;
+}
+
+.flow__main,
+.flow__sub {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.flow__main code {
+  font-family: var(--font-code);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.flow__sub {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.flow__badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--err-stroke);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* ---- Botão "+" (área de toque 44px, círculo visível de 24px) ---- */
+.flow__insert {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.flow__insert-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms, background 120ms;
+}
+
+.flow__insert-dot path {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.flow__insert:hover .flow__insert-dot,
+.flow__insert:focus-visible .flow__insert-dot {
+  transform: scale(1.2);
+  background: var(--accent);
+}
+
+.flow__insert:hover path,
+.flow__insert:focus-visible path {
+  stroke: #ffffff;
+}
+
+.flow__insert:focus-visible {
+  outline: none;
+}
+
+/* ---- Zoom ---- */
+.flow__zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 2px 8px rgba(20, 24, 33, 0.12);
+  overflow: hidden;
+}
+
+.flow__zoom button {
+  height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.flow__zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.flow__zoom path {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.flow__zoom-value {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}

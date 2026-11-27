@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateProgram } from './validate';
-import { mediaDasNotas } from './examples';
+import { EXAMPLES, mediaDasNotas } from './examples';
 import type { Program, Statement, Variable } from './ast';
 
 function program(variables: Variable[], body: Statement[]): Program {
@@ -10,6 +10,10 @@ function program(variables: Variable[], body: Statement[]): Program {
 describe('validateProgram', () => {
   it('o exemplo Média das notas não tem problemas', () => {
     expect(validateProgram(mediaDasNotas)).toEqual([]);
+  });
+
+  it.each(EXAMPLES.map((e) => e.program))('o exemplo $name não tem problemas', (p) => {
+    expect(validateProgram(p)).toEqual([]);
   });
 
   it('aponta a variável com nome reservado', () => {

@@ -141,26 +141,3 @@ button.code__line:focus-visible {
   font-size: 13px;
   color: var(--ink-muted);
 }
-
-/* ---- Aviso rápido (ex.: "Código copiado!") ---- */
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  z-index: 5;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 32px);
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 500;
-  box-shadow: 0 4px 16px rgba(20, 24, 33, 0.25);
-}
-
-.toast--err {
-  background: var(--err-stroke);
-}

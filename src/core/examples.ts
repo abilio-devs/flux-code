@@ -1,9 +1,12 @@
-import type { Program } from './ast';
+import type { BinaryOp, DataType, Expr, Program, Statement, Variable } from './ast';
 
 /**
- * "Média das notas": o mesmo programa do protótipo.
- * Ids fixos para que testes e exemplos sejam determinísticos.
+ * Programas de exemplo da tela "Meus programas". Ids fixos para que testes
+ * sejam determinísticos (cada exemplo aberto vira uma cópia do aluno).
+ * Todos rodam nos testes de equivalência com as `sampleInputs`.
  */
+
+/** "Média das notas": o mesmo programa do protótipo. */
 export const mediaDasNotas: Program = {
   version: 1,
   name: 'Média das notas',
@@ -38,3 +41,144 @@ export const mediaDasNotas: Program = {
     },
   ],
 };
+
+// ---- atalhos para escrever os outros exemplos ----
+const v = (varId: string): Expr => ({ kind: 'var', varId });
+const int = (value: number): Expr => ({ kind: 'int', value });
+const txt = (value: string): Expr => ({ kind: 'text', value });
+const op = (o: BinaryOp, left: Expr, right: Expr): Expr => ({ kind: 'binary', op: o, left, right });
+const variable = (name: string, type: DataType): Variable => ({ id: `v_${name}`, name, type });
+const ref = (name: string) => v(`v_${name}`);
+
+function builder(prefix: string) {
+  let n = 0;
+  const id = () => `${prefix}${++n}`;
+  return {
+    leia: (name: string, prompt: string): Statement => ({ kind: 'read', id: id(), varId: `v_${name}`, prompt }),
+    escreva: (...parts: Expr[]): Statement => ({ kind: 'write', id: id(), parts }),
+    escrevaJunto: (...parts: Expr[]): Statement => ({ kind: 'write', id: id(), parts, sameLine: true }),
+    atrib: (name: string, value: Expr): Statement => ({ kind: 'assign', id: id(), varId: `v_${name}`, value }),
+    se: (cond: Expr, then: Statement[], otherwise: Statement[] = []): Statement => ({ kind: 'if', id: id(), cond, then, else: otherwise }),
+    enquanto: (cond: Expr, body: Statement[]): Statement => ({ kind: 'while', id: id(), cond, body }),
+    para: (name: string, from: Expr, to: Expr, body: Statement[], step = 1): Statement => ({
+      kind: 'for',
+      id: id(),
+      varId: `v_${name}`,
+      from,
+      to,
+      step,
+      body,
+    }),
+  };
+}
+
+const parOuImpar: Program = (() => {
+  const b = builder('pi');
+  return {
+    version: 1,
+    name: 'Par ou ímpar',
+    variables: [variable('numero', 'inteiro')],
+    body: [
+      b.leia('numero', 'Digite um número: '),
+      b.se(op('==', op('%', ref('numero'), int(2)), int(0)), [b.escreva(ref('numero'), txt(' é par'))], [b.escreva(ref('numero'), txt(' é ímpar'))]),
+    ],
+  };
+})();
+
+const tabuada: Program = (() => {
+  const b = builder('tb');
+  return {
+    version: 1,
+    name: 'Tabuada',
+    variables: [variable('n', 'inteiro'), variable('i', 'inteiro')],
+    body: [
+      b.leia('n', 'Tabuada de qual número? '),
+      b.para('i', int(1), int(10), [b.escreva(ref('n'), txt(' x '), ref('i'), txt(' = '), op('*', ref('n'), ref('i')))]),
+    ],
+  };
+})();
+
+const contagem: Program = (() => {
+  const b = builder('ct');
+  return {
+    version: 1,
+    name: 'Contagem regressiva',
+    variables: [variable('contador', 'inteiro')],
+    body: [
+      b.atrib('contador', int(10)),
+      b.enquanto(op('>', ref('contador'), int(0)), [
+        b.escrevaJunto(ref('contador'), txt(' ')),
+        b.atrib('contador', op('-', ref('contador'), int(1))),
+      ]),
+      b.escreva(txt('Fogo!')),
+    ],
+  };
+})();
+
+const somaAteZero: Program = (() => {
+  const b = builder('sz');
+  return {
+    version: 1,
+    name: 'Soma até digitar zero',
+    variables: [variable('valor', 'inteiro'), variable('soma', 'inteiro')],
+    body: [
+      b.atrib('soma', int(0)),
+      b.leia('valor', 'Valor (0 para parar): '),
+      b.enquanto(op('!=', ref('valor'), int(0)), [
+        b.atrib('soma', op('+', ref('soma'), ref('valor'))),
+        b.leia('valor', 'Valor (0 para parar): '),
+      ]),
+      b.escreva(txt('Soma: '), ref('soma')),
+    ],
+  };
+})();
+
+const maiorDeTres: Program = (() => {
+  const b = builder('mt');
+  const ge = (x: string, y: string) => op('>=', ref(x), ref(y));
+  return {
+    version: 1,
+    name: 'Maior de três números',
+    variables: [variable('a', 'inteiro'), variable('b', 'inteiro'), variable('c', 'inteiro'), variable('maior', 'inteiro')],
+    body: [
+      b.leia('a', 'Primeiro: '),
+      b.leia('b', 'Segundo: '),
+      b.leia('c', 'Terceiro: '),
+      b.se(op('e', ge('a', 'b'), ge('a', 'c')), [b.atrib('maior', ref('a'))], [b.se(ge('b', 'c'), [b.atrib('maior', ref('b'))], [b.atrib('maior', ref('c'))])]),
+      b.escreva(txt('O maior é '), ref('maior')),
+    ],
+  };
+})();
+
+const fatorial: Program = (() => {
+  const b = builder('ft');
+  return {
+    version: 1,
+    name: 'Fatorial',
+    variables: [variable('n', 'inteiro'), variable('fat', 'inteiro'), variable('i', 'inteiro')],
+    body: [
+      b.leia('n', 'Calcular o fatorial de: '),
+      b.atrib('fat', int(1)),
+      b.para('i', int(1), ref('n'), [b.atrib('fat', op('*', ref('fat'), ref('i')))]),
+      b.escreva(ref('n'), txt('! = '), ref('fat')),
+    ],
+  };
+})();
+
+export interface Example {
+  program: Program;
+  /** O que o exemplo ensina (aparece no cartão). */
+  topic: string;
+  /** Entradas de exemplo para o Leia (usadas nos testes de equivalência). */
+  sampleInputs: string[];
+}
+
+export const EXAMPLES: readonly Example[] = [
+  { program: mediaDasNotas, topic: 'Sequência e decisão', sampleInputs: ['7', '8'] },
+  { program: parOuImpar, topic: 'Decisão com resto da divisão (%)', sampleInputs: ['7'] },
+  { program: maiorDeTres, topic: 'Decisões dentro de decisões', sampleInputs: ['4', '9', '2'] },
+  { program: contagem, topic: 'Repetição com Enquanto', sampleInputs: [] },
+  { program: somaAteZero, topic: 'Repetição que depende do usuário', sampleInputs: ['3', '4', '5', '0'] },
+  { program: tabuada, topic: 'Repetição com Para', sampleInputs: ['7'] },
+  { program: fatorial, topic: 'Acumular dentro do Para', sampleInputs: ['5'] },
+];

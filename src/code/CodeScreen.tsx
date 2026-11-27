@@ -4,6 +4,7 @@ import { LANGUAGE_LABEL, codeText, generateCode, type CodeLanguage } from '../co
 import { validateProgram } from '../core/validate';
 import { FlowChart } from '../flow/FlowChart';
 import { layoutProgram } from '../flow/layout';
+import { ProgramsButton } from '../programs/ProgramsButton';
 import './code.css';
 
 const LANGUAGES: CodeLanguage[] = ['portugol', 'python', 'cpp'];
@@ -13,6 +14,7 @@ interface Props {
   language: CodeLanguage;
   onLanguage(language: CodeLanguage): void;
   onGoToEditor(): void;
+  onOpenList(): void;
 }
 
 type CopyState = 'idle' | 'ok' | 'fail';
@@ -21,7 +23,7 @@ type CopyState = 'idle' | 'ok' | 'fail';
  * Tela "Código": o mesmo programa em Portugol, Python e C++. Tocar num bloco
  * destaca as linhas dele; tocar numa linha destaca o bloco.
  */
-export function CodeScreen({ program, language, onLanguage, onGoToEditor }: Props) {
+export function CodeScreen({ program, language, onLanguage, onGoToEditor, onOpenList }: Props) {
   const layout = useMemo(() => layoutProgram(program), [program]);
   const issues = useMemo(() => validateProgram(program), [program]);
   const code = useMemo(() => generateCode(language, program), [language, program]);
@@ -70,6 +72,7 @@ export function CodeScreen({ program, language, onLanguage, onGoToEditor }: Prop
   return (
     <div className="code-screen">
       <header className="topbar">
+        <ProgramsButton onClick={onOpenList} />
         <div className="topbar__title">
           <h1>{program.name}</h1>
           <span>Código gerado</span>

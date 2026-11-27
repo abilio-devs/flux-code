@@ -7,6 +7,7 @@ import { layoutProgram } from '../flow/layout';
 import { ConsoleView } from './ConsoleView';
 import { InputPanel } from './InputPanel';
 import { TraceTable } from './TraceTable';
+import { ProgramsButton } from '../programs/ProgramsButton';
 import './run.css';
 
 const SPEEDS = [
@@ -22,10 +23,11 @@ type View = 'console' | 'mesa';
 interface Props {
   program: Program;
   onGoToEditor(): void;
+  onOpenList(): void;
 }
 
 /** Tela "Executar": fluxograma com o bloco atual, explicação do passo, console e teste de mesa. */
-export function RunScreen({ program, onGoToEditor }: Props) {
+export function RunScreen({ program, onGoToEditor, onOpenList }: Props) {
   const issues = useMemo(() => validateProgram(program), [program]);
   const layout = useMemo(() => layoutProgram(program), [program]);
   const [exec, setExec] = useState(() => new Execution(program));
@@ -104,7 +106,7 @@ export function RunScreen({ program, onGoToEditor }: Props) {
   if (issues.length > 0) {
     return (
       <div className="run">
-        <TopBar title={program.name} />
+        <TopBar title={program.name} onOpenList={onOpenList} />
         <div className="run__blocked">
           <p className="status status--err">
             {issues.length === 1
@@ -130,7 +132,7 @@ export function RunScreen({ program, onGoToEditor }: Props) {
 
   return (
     <div className="run">
-      <TopBar title={program.name} />
+      <TopBar title={program.name} onOpenList={onOpenList} />
 
       <div className="run__flow">
         <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} />
@@ -204,9 +206,10 @@ export function RunScreen({ program, onGoToEditor }: Props) {
   );
 }
 
-function TopBar({ title }: { title: string }) {
+function TopBar({ title, onOpenList }: { title: string; onOpenList(): void }) {
   return (
     <header className="topbar">
+      <ProgramsButton onClick={onOpenList} />
       <div className="topbar__title">
         <h1>{title}</h1>
         <span>Executar o programa</span>

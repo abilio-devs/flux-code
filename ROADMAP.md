@@ -38,9 +38,9 @@
 - [x] Problemas aparecem no bloco (borda vermelha + "!") e numa pílula "N problemas" que leva ao primeiro
 
 ### Pendências descobertas na Fase 2
-- [ ] Hoje o app sempre abre com o exemplo e **perde as edições ao recarregar** (salvar chega na Fase 5; avaliar um salvamento automático simples antes)
+- [x] Hoje o app sempre abre com o exemplo e **perde as edições ao recarregar** (resolvido na Fase 5: salvamento automático)
 - [ ] Mover bloco só funciona dentro da mesma lista (não dá para tirar um bloco de dentro de um Se, por exemplo)
-- [ ] Renomear o programa
+- [x] Renomear o programa (Fase 5: tocar no título do Montar ou no menu da lista)
 - [ ] Testar em celular Android de verdade (pinça e teclado do sistema foram testados só em simulação)
 
 ## Fase 3 — Interpretador e execução ✅ (2026-11-27)
@@ -74,12 +74,18 @@
 - [ ] Caracter com acento (ex.: 'ç') não cabe num `char` do C++: avisar ou bloquear
 - [ ] Rodar `npm run test:equiv` também num Linux (g++ moderno) quando houver CI
 
-## Fase 5 — Salvar e compartilhar
-- [ ] Salvar programas no celular (IndexedDB)
-- [ ] Lista "Meus programas"
-- [ ] Compartilhar por link (programa codificado na URL)
-- [ ] Compartilhar por QR Code
-- [ ] Programas de exemplo prontos (média, par/ímpar, tabuada, contagem...)
+## Fase 5 — Salvar e compartilhar ✅ (2026-11-27)
+- [x] Salvar programas no celular (IndexedDB), automático: `src/storage/programs.ts`
+- [x] Lista "Meus programas" (novo, abrir, renomear, fazer cópia, apagar com confirmação)
+- [x] Compartilhar por link (programa compactado no `#p=...`): `src/core/share.ts`
+- [x] Compartilhar por QR Code (e "Compartilhar…" do celular, que abre o WhatsApp etc.)
+- [x] Programas de exemplo prontos: média, par/ímpar, maior de três, contagem regressiva, soma até zero, tabuada, fatorial
+- [x] Receber programa por link (vira cópia; link quebrado avisa)
+
+### Pendências descobertas na Fase 5
+- [ ] Testar o QR Code com a câmera de um celular de verdade (depende de publicar o app)
+- [ ] Exportar/importar todos os programas (backup), para quando o aluno trocar de celular
+- [ ] Pedir armazenamento persistente (`navigator.storage.persist`) quando o app estiver instalado
 
 ## Fase 6 — Piloto e publicação
 - [ ] Publicar o PWA (hospedagem a definir)

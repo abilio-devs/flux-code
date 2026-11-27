@@ -398,3 +398,19 @@
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(20, 24, 33, 0.15);
 }
+
+.save-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.save-state--saved::before {
+  content: '✓';
+  color: var(--io-stroke);
+  font-weight: 700;
+}
+
+.save-state--memory {
+  color: var(--warn-ink) !important;
+}

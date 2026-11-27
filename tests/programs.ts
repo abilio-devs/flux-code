@@ -3,7 +3,7 @@
  * repetição e as armadilhas da CLAUDE.md §6. Cada caso tem as entradas do Leia.
  */
 import type { BinaryOp, DataType, Expr, Program, Statement, Variable } from '../src/core/ast';
-import { mediaDasNotas } from '../src/core/examples';
+import { EXAMPLES, mediaDasNotas } from '../src/core/examples';
 
 export interface Case {
   name: string;
@@ -152,4 +152,6 @@ export const CASES: Case[] = [
     ]),
     inputs: ['6'],
   },
+  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
+  ...EXAMPLES.map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
 ];

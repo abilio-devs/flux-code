@@ -1,0 +1,179 @@
+/* ---- Tela Meus programas ---- */
+.programs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.programs__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.programs__new {
+  min-height: 52px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+
+.programs__section {
+  margin: 8px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.programs__empty {
+  margin: 0;
+  padding: 16px;
+  border: 1.5px dashed #c8ccd4;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.programs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prog-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.prog-card.is-current {
+  border: 2px solid var(--accent);
+}
+
+.prog-card--example {
+  background: #fbfbfc;
+}
+
+.prog-card__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.prog-card__name {
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prog-card__meta {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.prog-card__meta b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.programs__confirm {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* ---- Menu de opções ---- */
+.menu {
+  gap: 4px;
+}
+
+.menu__item {
+  min-height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  background: #f0f2f5;
+  outline: none;
+}
+
+.menu__item--danger {
+  color: var(--err-ink);
+}
+
+/* ---- Compartilhar ---- */
+.share {
+  align-items: center;
+  text-align: center;
+}
+
+.share__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.share__qr {
+  width: min(260px, 72vw);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 8px;
+}
+
+.share__qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+.share__hint {
+  max-width: 320px;
+}
+
+.share__buttons {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -84,6 +84,12 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **Python mantém `//` e `%`** (mesmo diferindo do C++ com números negativos) e a tela Código mostra um aviso quando o programa usa essas contas | Código parecido com o que o aluno vai escrever de verdade; `int(a / b)` e `math.fmod` confundiriam mais do que ajudam |
 | 2026-11-27 | **Para vira `range` no Python**, ou `while` quando o contador é usado fora do laço ou o corpo muda o contador ou o "até" | `range` é o Python de verdade; o `while` só aparece quando o `range` daria resultado diferente |
 | 2026-11-27 | **Variáveis declaradas no começo**, uma por linha e sem valor inicial (Portugol e C++); Python não declara | Igual à faixa de variáveis do editor; valor inicial esconderia o erro "ainda não tem valor" |
+| 2026-11-27 | **Salvamento automático** (0,4 s depois de cada mudança e ao sair do app), sem botão Salvar. O topo do Montar mostra "Salvo no celular" | Aluno esquece de salvar; ninguém perde trabalho |
+| 2026-11-27 | **O app abre no último programa usado**; na primeira vez (ou se ele foi apagado), abre "Meus programas" com os exemplos | Volta direto ao que estava fazendo |
+| 2026-11-27 | **Exemplos e programas recebidos viram cópias** em Meus programas (nome repetido ganha " 2") | O aluno pode mexer à vontade sem estragar o original |
+| 2026-11-27 | **Link de compartilhamento no `#p=...`**: formato compacto (variáveis por posição, sem ids; ids novos ao abrir), deflate e base64url. A média vira um link de ~170 letras | O "#" nunca vai ao servidor (privacidade, hospedagem estática); link curto = QR Code fácil de ler |
+| 2026-11-27 | **QR Code com a biblioteca `qrcode-generator`** (MIT, sem dependências, empacotada no app) | Funciona offline; desenhamos o SVG com React (sem `innerHTML`) |
+| 2026-11-27 | **Tudo que chega por link é dado não confiável**: o leitor confere tipo, tamanho, profundidade e índices, e recusa com "link quebrado" | Link pode vir de qualquer lugar |
 | 2026-11-27 | **Para segue o C/Portugol:** o "até" é recalculado a cada volta e o contador termina em `até + 1` (ou `até - 1` com passo negativo) | É a semântica do Portugol Studio e do C++. O gerador Python precisa cuidar disso (ver §6) |
 
 ### Stack técnica (confirmada em 2026-11-27)
@@ -110,6 +116,7 @@ src/
     values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
     interpreter.ts interpretador passo a passo (classe Execution: console, teste de mesa, erros)
     codegen/       geradores: portugol.ts, python.ts, cpp.ts (+ common.ts). Devolvem LINHAS com o id do bloco
+    share.ts       programa ↔ texto do link (formato compacto + deflate + base64url), com conferência de tudo
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
     layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
@@ -125,7 +132,12 @@ src/
     ConsoleView / TraceTable (teste de mesa) / InputPanel (entrada do Leia com teclado numérico próprio)
   code/          ← tela Código
     CodeScreen.tsx fluxograma + código (abas Portugol/Python/C++), destaque bloco ↔ linha, copiar, avisos
-  App.tsx        casca com as abas Montar / Executar / Código (guarda a linguagem escolhida)
+  programs/      ← tela Meus programas
+    ProgramsScreen.tsx  lista, novo, exemplos, menu (renomear, cópia, compartilhar, apagar)
+    ShareSheet.tsx      QR Code (qrcode-generator) + Compartilhar…/Copiar link
+    RenameSheet / ProgramsButton (pasta no topo das três abas)
+  storage/programs.ts   IndexedDB (cai para memória se o navegador bloquear) + último programa aberto
+  App.tsx        casca: abre o programa (link > último aberto > lista), salva sozinho, abas Montar / Executar / Código
   ui.css         componentes visuais compartilhados (botões, fichas, campos, avisos, painéis)
 scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
 public/          ícones
@@ -278,7 +290,7 @@ programa {
 - [ ] **`faca-enquanto` e `escolha-caso`** entram no MVP?
 - [ ] Os celulares dos alunos: maioria Android? Têm internet na sala?
 - [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`. Também: o que acontece ao **usar variável sem valor**, ao **passar do limite do inteiro** e ao **dividir real por zero** (o app trata os três como erro; ver `src/core/interpreter.ts`).
-- [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...).
+- [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...). **Os links e QR Codes só funcionam entre celulares depois disso** (hoje apontam para o computador de desenvolvimento).
 
 ### Propostas do protótipo (validar com o professor)
 > **Todas já implementadas** (Fase 2: Leia com pergunta, variáveis no topo, hexágono roxo, validação ao vivo; Fase 3: teste de mesa e explicação de cada passo). Se o professor recusar alguma delas, é preciso mudar o código.
@@ -330,3 +342,5 @@ programa {
 | 2026-11-27 | **Fase 3 concluída:** interpretador próprio (`values.ts`, `interpreter.ts`) com semântica do Portugol Studio/C++ e erros para o aluno (divisão por zero, variável sem valor, inteiro grande demais, laço infinito). Tela Executar: bloco atual destacado com rolagem automática, explicação de cada passo (`media = (7.0 + 8.0) / 2 → 7.5`), Passo / Executar / Pausar / Recomeçar, 4 velocidades (inclusive "Na hora"), console, teste de mesa e entrada do Leia com teclado numérico próprio. Escreva ganhou "Pular linha no final". Testado no navegador em 375px (média, Para "Na hora", divisão por zero). 95 testes. |
 | 2026-11-27 | Commit da Fase 3. |
 | 2026-11-27 | **Fase 4 concluída:** geradores de Portugol, Python e C++ (`src/core/codegen`), cada linha ligada ao bloco. Tela Código: fluxograma + código com abas, destaque bloco ↔ linha nos dois sentidos, botão Copiar (com plano B para celular antigo) e avisos de diferença entre linguagens. Testes de equivalência (`npm run test:equiv`): 13 programas rodados com Python 3.14 e g++ 6.3 reais, saída igual à do interpretador. 113 testes de unidade + 39 de equivalência. |
+| 2026-11-27 | Commit da Fase 4. |
+| 2026-11-27 | **Fase 5 concluída:** salvamento automático no IndexedDB (com plano B na memória), tela Meus programas (novo, abrir, renomear, cópia, apagar com confirmação), 7 exemplos prontos (também nos testes de equivalência), renomear pelo título do Montar, compartilhar por link `#p=` e QR Code, receber link (vira cópia; link quebrado avisa). Testado no navegador em 375px: criar, renomear, recarregar sem perder, compartilhar, receber, apagar, copiar. 132 testes de unidade + 60 de equivalência. |

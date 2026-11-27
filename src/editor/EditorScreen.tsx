@@ -19,6 +19,8 @@ import { BlockEditor } from './BlockEditor';
 import { BlockPicker } from './BlockPicker';
 import type { HistoryAction, HistoryState } from './history';
 import { VariableSheet } from './VariableSheet';
+import { ProgramsButton } from '../programs/ProgramsButton';
+import { RenameSheet } from '../programs/RenameSheet';
 import './editor.css';
 
 type Panel =
@@ -26,17 +28,31 @@ type Panel =
   | { kind: 'picker'; at: InsertAt }
   | { kind: 'new-block'; at: InsertAt; stmtKind: StatementKind; key: string }
   | { kind: 'edit-block'; id: string }
-  | { kind: 'variable'; varId: string | null };
+  | { kind: 'variable'; varId: string | null }
+  | { kind: 'rename' };
+
+export type SaveState = 'saved' | 'saving' | 'memory';
+
+const SAVE_TEXT: Record<SaveState, string> = {
+  saved: 'Salvo no celular',
+  saving: 'Salvando…',
+  memory: 'Não está salvando',
+};
 
 interface Props {
   history: HistoryState;
   dispatch: Dispatch<HistoryAction>;
+  saveState: SaveState;
+  /** Programa novo: já abre pedindo o nome. */
+  askName?: boolean;
+  onOpenList(): void;
+  onShare(): void;
 }
 
 /** Tela "Montar": fluxograma editável + variáveis. */
-export function EditorScreen({ history, dispatch }: Props) {
+export function EditorScreen({ history, dispatch, saveState, askName = false, onOpenList, onShare }: Props) {
   const program = history.present;
-  const [panel, setPanel] = useState<Panel>({ kind: 'none' });
+  const [panel, setPanel] = useState<Panel>(() => (askName ? { kind: 'rename' } : { kind: 'none' }));
   const apply = (update: (p: Program) => Program) => dispatch({ type: 'apply', update });
   const close = () => setPanel({ kind: 'none' });
 
@@ -64,10 +80,25 @@ export function EditorScreen({ history, dispatch }: Props) {
   return (
     <div className="editor">
       <header className="topbar">
-        <div className="topbar__title">
-          <h1>{program.name}</h1>
-          <span>Montar o fluxograma</span>
-        </div>
+        <ProgramsButton onClick={onOpenList} />
+        <h1 className="sr-only">{program.name}</h1>
+        <button type="button" className="topbar__title topbar__title-btn" aria-label={`Nome do programa: ${program.name}. Toque para renomear.`} onClick={() => setPanel({ kind: 'rename' })}>
+          <span className="topbar__name">
+            <span>{program.name}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
+              <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+            </svg>
+          </span>
+          <span className={`save-state save-state--${saveState}`}>{SAVE_TEXT[saveState]}</span>
+        </button>
+        <button type="button" className="icon-btn" aria-label="Compartilhar o programa" onClick={onShare}>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
+            <circle cx="18" cy="5" r="2.5" />
+            <circle cx="6" cy="12" r="2.5" />
+            <circle cx="18" cy="19" r="2.5" />
+            <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" />
+          </svg>
+        </button>
         <button type="button" className="icon-btn" aria-label="Desfazer" disabled={history.past.length === 0} onClick={() => dispatch({ type: 'undo' })}>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
             <path d="M9 14L4 9l5-5" />
@@ -162,6 +193,17 @@ export function EditorScreen({ history, dispatch }: Props) {
           onMove={(delta) => apply((p) => moveStatement(p, panel.id, delta))}
           onCreateVariable={createVariable}
           onClose={close}
+        />
+      )}
+
+      {panel.kind === 'rename' && (
+        <RenameSheet
+          initial={program.name}
+          onClose={close}
+          onSave={(name) => {
+            if (name !== program.name) apply((p) => ({ ...p, name }));
+            close();
+          }}
         />
       )}
 

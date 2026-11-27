@@ -16,7 +16,8 @@
 }
 
 .flow__sizer {
-  margin: 0 auto;
+  /* Espaço embaixo para o zoom e a pílula de problemas não cobrirem o Fim. */
+  margin: 0 auto 64px;
   position: relative;
 }
 
@@ -278,4 +279,30 @@ button.flow__node:focus-visible {
   font-weight: 600;
   padding: 0 4px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Bloco em execução (tela Executar) ---- */
+.flow__node.is-active .shape {
+  filter: drop-shadow(0 0 8px var(--run-glow));
+}
+
+.flow__node.is-active .shape > * {
+  stroke: var(--run-stroke);
+  stroke-width: 4;
+}
+
+.flow__node.is-active--error .shape {
+  filter: drop-shadow(0 0 8px rgba(200, 50, 47, 0.55));
+}
+
+.flow__node.is-active--error .shape > * {
+  stroke: var(--err-stroke);
+}
+
+.flow__node.is-active--done .shape {
+  filter: drop-shadow(0 0 8px rgba(31, 138, 112, 0.55));
+}
+
+.flow__node.is-active--done .shape > * {
+  stroke: var(--io-stroke);
 }

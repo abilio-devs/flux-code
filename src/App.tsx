@@ -2,6 +2,7 @@ import { useReducer, useState, type ReactNode } from 'react';
 import { mediaDasNotas } from './core/examples';
 import { EditorScreen } from './editor/EditorScreen';
 import { historyReducer, initHistory } from './editor/history';
+import { RunScreen } from './run/RunScreen';
 import './App.css';
 
 type Tab = 'montar' | 'executar' | 'codigo';
@@ -35,7 +36,7 @@ export function App() {
     <div className="shell">
       <div className="shell__screen">
         {tab === 'montar' && <EditorScreen history={history} dispatch={dispatch} />}
-        {tab === 'executar' && <ComingSoon title="Executar" text="O passo a passo, o teste de mesa e o console chegam na Fase 3." />}
+        {tab === 'executar' && <RunScreen program={history.present} onGoToEditor={() => setTab('montar')} />}
         {tab === 'codigo' && <ComingSoon title="Código" text="O código em Portugol, Python e C++ chega na Fase 4." />}
       </div>
       <nav className="tabbar" aria-label="Telas">

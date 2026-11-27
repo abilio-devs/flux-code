@@ -41,6 +41,8 @@ export interface Draft {
   varId: string | null;
   prompt: string;
   parts: Expr[];
+  /** Escreva: pular linha depois de mostrar. */
+  newline: boolean;
   value: Expr | null;
   cond: Expr | null;
   from: Expr | null;
@@ -54,6 +56,7 @@ export function emptyDraft(kind: StatementKind, variables: readonly Variable[]):
     varId: kind === 'for' ? (variables.find((v) => v.type === 'inteiro')?.id ?? null) : null,
     prompt: '',
     parts: [],
+    newline: true,
     value: null,
     cond: null,
     from: { kind: 'int', value: 1 },
@@ -68,7 +71,7 @@ export function draftFromStatement(stmt: Statement): Draft {
     case 'read':
       return { ...d, varId: stmt.varId, prompt: stmt.prompt ?? '' };
     case 'write':
-      return { ...d, parts: stmt.parts };
+      return { ...d, parts: stmt.parts, newline: !stmt.sameLine };
     case 'assign':
       return { ...d, varId: stmt.varId, value: stmt.value };
     case 'if':
@@ -96,7 +99,7 @@ export function draftToStatement(d: Draft, id: string, base?: Statement): DraftR
     }
     case 'write':
       if (d.parts.length === 0) return missing('Adicione pelo menos um valor para mostrar na tela.');
-      return { ok: true, stmt: { kind: 'write', id, parts: d.parts } };
+      return { ok: true, stmt: d.newline ? { kind: 'write', id, parts: d.parts } : { kind: 'write', id, parts: d.parts, sameLine: true } };
     case 'assign':
       if (!d.varId) return missing('Escolha a variável que vai guardar o resultado.');
       if (!d.value) return missing('Monte o valor (o cálculo) que vai ser guardado.');

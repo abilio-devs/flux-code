@@ -73,6 +73,15 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 | 2026-11-27 | **PWA** (site instalável), offline, sem servidor no MVP | Abre por link/QR, sem loja, roda em Android fraco, funciona com Wi-Fi ruim |
 | 2026-11-27 | Pseudocódigo é só uma visualização: pode ganhar "estilo VisuAlg" no futuro sem mexer no resto | Flexibilidade para outros professores |
 | 2026-11-27 | **Git só local** (branch `main`, sem remoto/GitHub por enquanto). Commits em português, um por item ou fase concluída | Decisão do professor; criar remoto só se ele pedir |
+| 2026-11-27 | **Escreva pula linha por padrão**, com a opção "Pular linha no final" (campo `sameLine` no bloco). Portugol ganha `"\n"`, Python usa o `print` normal (`end=""` quando não pula), C++ usa `endl` | Sem isso, dois Escreva seguidos grudam ("AprovadoFim"); é o comportamento do `print` do Python. **Proposta a validar com o professor** |
+| 2026-11-27 | **Usar variável sem valor é erro** na execução ("“x” ainda não tem valor") | C++ daria lixo e Python daria erro; o erro ensina e é igual nas duas. Validar o que o Portugol Studio faz |
+| 2026-11-27 | **Inteiro tem 32 bits:** passar de 2.147.483.647 é erro ("use real") | É o limite do Portugol Studio (Java), do C++ no PC e no ESP-32. Python não tem limite, então o erro evita resultados diferentes entre as linguagens |
+| 2026-11-27 | **Divisão (e resto) por zero é erro**, também com real | Python também dá erro; C++ daria `inf` com real. Mensagem: "Você tentou dividir por zero no bloco …" |
+| 2026-11-27 | **Leia com valor inválido pede de novo** (não para o programa). Real aceita **vírgula ou ponto** | Aluno brasileiro digita 7,5; errar a digitação não deve "quebrar" o programa |
+| 2026-11-27 | **Programa com problemas não executa** (a tela Executar manda arrumar no Montar) | Igual a um erro de compilação; evita execução com tipos errados |
+| 2026-11-27 | **Laço infinito:** a execução para depois de **100.000 passos** e aponta a repetição | O celular não trava e o aluno entende o que aconteceu |
+| 2026-11-27 | **Leia de número usa o teclado numérico do app** (dígitos, vírgula, sinal); logico usa dois botões; só cadeia/caracter abre o teclado do celular | Minimizar digitação; o teclado numérico do Android muitas vezes não tem o sinal de menos |
+| 2026-11-27 | **Para segue o C/Portugol:** o "até" é recalculado a cada volta e o contador termina em `até + 1` (ou `até - 1` com passo negativo) | É a semântica do Portugol Studio e do C++. O gerador Python precisa cuidar disso (ver §6) |
 
 ### Stack técnica (confirmada em 2026-11-27)
 - **React 19 + TypeScript 7 + Vite 8** (Node 24)
@@ -94,7 +103,9 @@ src/
     validate.ts    validação do programa inteiro (problemas por bloco/variável)
     examples.ts    programas de exemplo (Média das notas)
     edit.ts        operações IMUTÁVEIS de edição (inserir, trocar, apagar, mover blocos; variáveis)
-    format.ts      expressão → texto estilo Portugol (usado nos blocos)
+    format.ts      expressão → texto estilo Portugol (usado nos blocos); nome curto do bloco (blockLabel)
+    values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
+    interpreter.ts interpretador passo a passo (classe Execution: console, teste de mesa, erros)
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
     layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
@@ -105,7 +116,10 @@ src/
     history.ts     desfazer/refazer (reducer puro, até 100 passos)
     blocks.ts      nomes/descrições dos blocos e o "rascunho" de bloco em edição
     BlockPicker / BlockEditor / ExpressionKeyboard / VariableSheet / VarPicker / Sheet
-  App.tsx        casca com as abas Montar / Executar / Código (as duas últimas ainda provisórias)
+  run/           ← tela Executar
+    RunScreen.tsx  fluxograma com o bloco atual, explicação do passo, controles (Passo, Executar/Pausar, velocidade)
+    ConsoleView / TraceTable (teste de mesa) / InputPanel (entrada do Leia com teclado numérico próprio)
+  App.tsx        casca com as abas Montar / Executar / Código (Código ainda provisória)
   ui.css         componentes visuais compartilhados (botões, fichas, campos, avisos, painéis)
 scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
 public/          ícones
@@ -137,6 +151,8 @@ O nome provisório **"Lógica em Fluxo"** está em `vite.config.ts` (manifesto),
 - **Ligaduras desligadas** no app todo (`font-variant-ligatures: none`): a JetBrains Mono transformaria `>=` em `≥`, e o aluno precisa ver o que vai digitar no código.
 - Erro de **montagem** da expressão (parêntese aberto, operador sobrando) **bloqueia** o Pronto. Erro de **tipo** só avisa (em amarelo) e deixa salvar; o bloco fica marcado com "!" no fluxograma.
 - Alvos de toque ≥ 44px. O "+" mostra um círculo de 24px, mas a área de toque é de 44px.
+- A **`Execution`** (interpretador) é um objeto que muda por dentro. A tela guarda ela num `useState` e chama `bump()` (um contador `version`) depois de cada passo para redesenhar. Recomeçar = criar outra `Execution`. Nunca dar passos durante a renderização.
+- Estilos compartilhados entre telas (botões, teclas `.key`, interruptor `.switch-row`) ficam em `ui.css`; cada tela tem o seu CSS.
 
 ---
 
@@ -202,12 +218,18 @@ programa {
 | `para` inclusivo | `i <= 10` | Python: `range(1, 11)`; o gerador soma +1 |
 | `faca-enquanto` | Não existe em Python | `while True: ... if not cond: break` |
 | Entrada tipada | `leia(nota)` com `nota` real | Python `float(input())`; C++ `cin >> nota` |
-| Saída com vários valores | `escreva("Média: ", m)` | Python `print("Média: ", m, sep="", end="")`; C++ `cout << "Média: " << m` |
+| Saída com vários valores | `escreva("Média: ", m)` | Python `print("Média: ", m, sep="")`; C++ `cout << "Média: " << m << endl` |
 | Formato de real | `7.0` vs `7` | Definir regra no interpretador; avisar que pode variar entre linguagens |
 | Palavras reservadas | variável `print` | Bloqueada na validação |
 | Cerimônia do C++ | `#include`, `int main()` | Mostrar esmaecido; destacar a lógica |
 | `nao` em Python | `not` é mais fraco que comparações em Python: `nao a == b` ≠ `not a == b` | O gerador Python põe parênteses: `(not a) == b` |
 | Juntar texto com número | `"Média: " + media` funciona em Portugol, mas não compila em C++ | Gerador C++ usa `to_string()` ou separa com `<<` |
+| Divisão inteira com negativo | `-7 / 2` = `-3` em C++/Portugol, mas `-7 // 2` = `-4` em Python | O interpretador segue o C++. O gerador Python precisa de `int(a / b)` (ou uma função auxiliar) quando pode haver negativo |
+| Resto com negativo | `-7 % 2` = `-1` em C++, mas `1` em Python | Interpretador segue o C++. Gerador Python: `math.fmod` ou função auxiliar |
+| Contador do Para depois do laço | `para i de 1 até 5`: em C++ `i` termina em 6; com `range` do Python termina em 5 | Se o programa usa o contador depois do laço, o gerador Python usa `while` em vez de `range` |
+| "Até" do Para recalculado | Em C++ a condição `i <= n` é testada a cada volta; o `range` do Python calcula `n` uma vez só | Se o corpo muda as variáveis do "até" ou o contador, o gerador Python usa `while` |
+| Escreva sem pular linha | Bloco com `sameLine` | Portugol sem `"\n"`; Python `print(..., end="")`; C++ sem `endl` |
+| Real em C++ | `cout << 7.0` mostra `7`, o app mostra `7.0` | Avisar na tela Código que o formato do real pode variar |
 
 **Garantia de qualidade:** em desenvolvimento, testes automáticos geram Python/C++ de programas-exemplo, **rodam com Python e g++ reais** e comparam a saída com o interpretador do app.
 
@@ -242,12 +264,14 @@ programa {
 - [ ] **Vetores e funções** entram no MVP ou ficam para depois?
 - [ ] **`faca-enquanto` e `escolha-caso`** entram no MVP?
 - [ ] Os celulares dos alunos: maioria Android? Têm internet na sala?
-- [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`.
+- [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`. Também: o que acontece ao **usar variável sem valor**, ao **passar do limite do inteiro** e ao **dividir real por zero** (o app trata os três como erro; ver `src/core/interpreter.ts`).
 - [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...).
 
 ### Propostas do protótipo (validar com o professor)
-> **Já implementadas na Fase 2:** Leia com pergunta, variáveis no topo, hexágono roxo e validação ao vivo. Se o professor recusar alguma delas, é preciso mudar o código.
-> **Ainda não implementadas (Fase 3):** teste de mesa e explicação de cada passo.
+> **Todas já implementadas** (Fase 2: Leia com pergunta, variáveis no topo, hexágono roxo, validação ao vivo; Fase 3: teste de mesa e explicação de cada passo). Se o professor recusar alguma delas, é preciso mudar o código.
+
+- [ ] **Escreva pula linha por padrão**, com o interruptor "Pular linha no final" (Fase 3).
+- [ ] **Leia de número com o teclado numérico do app** (e não o do celular); logico com dois botões (Fase 3).
 
 - [ ] **Leia com "pergunta" embutida:** o bloco Leia tem um texto opcional de pergunta e gera `escreva("...")` + `leia(x)` (em Python vira um `input("...")` só). Diminui o número de blocos.
 - [ ] **Variáveis numa faixa no topo do editor** (fichas com nome e tipo), sem bloco de declaração no fluxograma. As declarações aparecem só no código gerado.
@@ -289,3 +313,5 @@ programa {
 | 2026-11-27 | **Fase 1 concluída:** projeto Vite + React + TS, PWA (manifesto, ícones, service worker, verificado no navegador), núcleo em `src/core` (árvore de blocos, fichas → expressão, tipos, nomes, validação), 41 testes passando. As propostas do protótipo ainda não foram validadas pelo professor; o `prompt` do Leia já está no modelo como opcional. |
 | 2026-11-27 | Git iniciado (só local). Primeiro commit da Fase 1. |
 | 2026-11-27 | **Fase 2 concluída:** editor de fluxograma com layout próprio (Se, Enquanto, Para aninhados), inserir/editar/mover/apagar blocos, teclado de fichas com validação ao vivo, variáveis, desfazer/refazer, zoom por pinça, fontes offline. Testado no navegador em 375px: bugs do Enter abrindo painel de novo e do foco perdido com StrictMode corrigidos. 72 testes. |
+| 2026-11-27 | Commit da Fase 2. |
+| 2026-11-27 | **Fase 3 concluída:** interpretador próprio (`values.ts`, `interpreter.ts`) com semântica do Portugol Studio/C++ e erros para o aluno (divisão por zero, variável sem valor, inteiro grande demais, laço infinito). Tela Executar: bloco atual destacado com rolagem automática, explicação de cada passo (`media = (7.0 + 8.0) / 2 → 7.5`), Passo / Executar / Pausar / Recomeçar, 4 velocidades (inclusive "Na hora"), console, teste de mesa e entrada do Leia com teclado numérico próprio. Escreva ganhou "Pular linha no final". Testado no navegador em 375px (média, Para "Na hora", divisão por zero). 95 testes. |

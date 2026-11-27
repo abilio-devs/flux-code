@@ -39,6 +39,12 @@
   --neutral-bg: #e8eaef;
   --neutral-ink: #3a4050;
 
+  /* Bloco em execução e célula que mudou no teste de mesa. */
+  --run-stroke: #d98a00;
+  --run-glow: rgba(240, 160, 0, 0.75);
+  --run-bg: #fff1cc;
+  --run-ink: #5c3d00;
+
   --chip-var-bg: #eef3ff;
   --chip-var-border: #c9d6ff;
   --chip-var-ink: #15306f;

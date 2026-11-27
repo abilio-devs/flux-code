@@ -36,6 +36,15 @@ describe('rascunho de bloco', () => {
     });
   });
 
+  it('Escreva pula linha por padrão e guarda o "mesma linha" só quando pedido', () => {
+    const parts = [{ kind: 'text' as const, value: 'a' }];
+    const d = { ...emptyDraft('write', []), parts };
+    expect(draftToStatement(d, 'w')).toEqual({ ok: true, stmt: { kind: 'write', id: 'w', parts } });
+    const same = draftToStatement({ ...d, newline: false }, 'w');
+    expect(same).toEqual({ ok: true, stmt: { kind: 'write', id: 'w', parts, sameLine: true } });
+    expect(same.ok && draftFromStatement(same.stmt).newline).toBe(false);
+  });
+
   it('pergunta vazia do Leia não é guardada', () => {
     const d = { ...emptyDraft('read', []), varId: 'v', prompt: '   ' };
     expect(draftToStatement(d, 'l')).toEqual({ ok: true, stmt: { kind: 'read', id: 'l', varId: 'v' } satisfies Statement });

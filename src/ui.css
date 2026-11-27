@@ -359,3 +359,152 @@
 .shape--mini > * {
   stroke-width: 2;
 }
+
+/* ---- Teclas (teclado de fichas e teclado numérico do Leia) ---- */
+.key {
+  height: 48px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  font-family: var(--font-code);
+  font-size: 18px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #b9bec8;
+}
+
+.key:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.key--num,
+.key--plain {
+  background: var(--key-bg);
+}
+
+.key--plain,
+.key--alt,
+.key--accent {
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+.key--op,
+.key--alt {
+  background: var(--key-alt-bg);
+}
+
+.key--var {
+  flex-shrink: 0;
+  padding: 0 16px;
+  border: 1px solid var(--chip-var-border);
+  background: var(--chip-var-bg);
+  color: var(--chip-var-ink);
+  font-size: 16px;
+}
+
+.key--bool {
+  background: var(--loop-fill);
+  color: var(--loop-ink);
+  font-size: 14px;
+}
+
+.key--accent {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+
+.key:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+}
+
+.fill-icon {
+  fill: currentColor;
+}
+
+/* Visível só para leitores de tela. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Interruptor (liga/desliga) ---- */
+.switch-row {
+  min-height: 52px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.switch-row__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.switch-row__text small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.switch {
+  flex-shrink: 0;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
+  background: #c8ccd4;
+  transition: background 150ms;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.3);
+  transition: transform 150ms;
+}
+
+.switch-row[aria-checked='true'] .switch {
+  background: var(--accent);
+}
+
+.switch-row[aria-checked='true'] .switch::after {
+  transform: translateX(20px);
+}
+
+.switch-row:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}

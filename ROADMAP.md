@@ -43,14 +43,21 @@
 - [ ] Renomear o programa
 - [ ] Testar em celular Android de verdade (pinça e teclado do sistema foram testados só em simulação)
 
-## Fase 3 — Interpretador e execução
-- [ ] Avaliador de expressões (com a semântica do Portugol Studio)
-- [ ] Execução dos comandos (Leia, Escreva, Atribuição, Se, Enquanto, Para)
-- [ ] Execução passo a passo com destaque do bloco atual
-- [ ] Controle de velocidade, executar tudo, parar
-- [ ] Teste de mesa (tabela de variáveis)
-- [ ] Console de entrada/saída
-- [ ] Mensagens de erro amigáveis (divisão por zero, tipo errado na entrada, laço infinito)
+## Fase 3 — Interpretador e execução ✅ (2026-11-27)
+- [x] Avaliador de expressões (com a semântica do Portugol Studio): `src/core/interpreter.ts`, `values.ts`
+- [x] Execução dos comandos (Leia, Escreva, Atribuição, Se, Enquanto, Para)
+- [x] Execução passo a passo com destaque do bloco atual (a tela rola até ele) e explicação de cada passo
+- [x] Controle de velocidade (Devagar, Normal, Rápido, Na hora), executar, pausar, recomeçar
+- [x] Teste de mesa (uma linha por passo que muda variável, célula destacada; guarda as últimas 500)
+- [x] Console de entrada/saída; Leia com teclado numérico do app, botões verdadeiro/falso
+- [x] Mensagens de erro amigáveis (divisão por zero, variável sem valor, inteiro grande demais, valor digitado errado, laço infinito)
+- [x] Escreva com opção "Pular linha no final"
+
+### Pendências descobertas na Fase 3
+- [ ] Trocar de aba (Montar/Código) zera a execução. Avaliar manter a execução ao ir para a aba Código (útil na Fase 4 para comparar)
+- [ ] Explicar o caminho tomado também nas setas (destacar a seta Sim/Não usada)
+- [ ] Validar no Portugol Webstudio as decisões de erro (variável sem valor, limite do inteiro, real ÷ 0)
+- [ ] Testar o teclado numérico e o teclado do celular (cadeia) num Android de verdade
 
 ## Fase 4 — Geração de código
 - [ ] Gerador Portugol (estilo Portugol Studio)

@@ -64,6 +64,12 @@ export interface WriteStmt {
   id: string;
   /** Valores separados por vírgula, como em `escreva("Média: ", media)`. */
   parts: Expr[];
+  /**
+   * `true`: NÃO pula linha depois (o próximo escreva continua na mesma linha).
+   * Ausente = pula linha, como o `print` do Python. Em Portugol o gerador põe "\n";
+   * em C++, `endl`. (Proposta a validar com o professor.)
+   */
+  sameLine?: boolean;
 }
 
 export interface AssignStmt {

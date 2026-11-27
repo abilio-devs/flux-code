@@ -202,6 +202,19 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
               <button type="button" className="btn btn--soft" onClick={() => setEditing({ field: 'part', index: draft.parts.length })}>
                 + Adicionar valor
               </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.newline}
+                className="switch-row"
+                onClick={() => update({ newline: !draft.newline })}
+              >
+                <span className="switch-row__text">
+                  Pular linha no final
+                  <small>{draft.newline ? 'O próximo Escreva começa na linha de baixo.' : 'O próximo Escreva continua na mesma linha.'}</small>
+                </span>
+                <span className="switch" aria-hidden="true" />
+              </button>
             </div>
           )}
 

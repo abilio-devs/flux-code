@@ -372,65 +372,6 @@
   gap: 8px;
 }
 
-.key {
-  height: 48px;
-  min-width: 0;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 10px;
-  color: var(--ink);
-  font-family: var(--font-code);
-  font-size: 18px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 1px 0 #b9bec8;
-}
-
-.key:active {
-  transform: translateY(1px);
-  box-shadow: none;
-}
-
-.key--num,
-.key--plain {
-  background: var(--key-bg);
-}
-
-.key--plain,
-.key--alt,
-.key--accent {
-  font-family: var(--font-ui);
-  font-size: 14px;
-}
-
-.key--op,
-.key--alt {
-  background: var(--key-alt-bg);
-}
-
-.key--var {
-  flex-shrink: 0;
-  padding: 0 16px;
-  border: 1px solid var(--chip-var-border);
-  background: var(--chip-var-bg);
-  color: var(--chip-var-ink);
-  font-size: 16px;
-}
-
-.key--bool {
-  background: var(--loop-fill);
-  color: var(--loop-ink);
-  font-size: 14px;
-}
-
-.key--accent {
-  background: var(--accent);
-  color: #ffffff;
-}
-
 .seg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

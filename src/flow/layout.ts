@@ -107,7 +107,7 @@ export function nodeText(stmt: Statement, vars: VarLookup): NodeText {
     case 'read':
       return { shape: 'io', title: 'Leia', code: name(stmt.varId), sub: stmt.prompt ? `pergunta: “${stmt.prompt.trim()}”` : '' };
     case 'write':
-      return { shape: 'io', title: 'Escreva', code: stmt.parts.map(fx).join(', '), sub: '' };
+      return { shape: 'io', title: 'Escreva', code: stmt.parts.map(fx).join(', '), sub: stmt.sameLine ? 'sem pular linha' : '' };
     case 'assign':
       return { shape: 'process', title: '', code: `${name(stmt.varId)} = ${fx(stmt.value)}`, sub: '' };
     case 'if':

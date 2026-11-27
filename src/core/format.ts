@@ -2,7 +2,7 @@
  * Texto das expressões no estilo Portugol Studio, para mostrar nos blocos do
  * fluxograma (e, na Fase 4, no gerador de Portugol).
  */
-import type { Expr } from './ast';
+import type { Expr, Statement } from './ast';
 import type { VarLookup } from './typecheck';
 
 /** Real sem casas decimais mantém o ".0" (7.0), para continuar parecendo real. */
@@ -17,7 +17,12 @@ export function quoteText(value: string): string {
 /** Nome mostrado quando a variável foi apagada. */
 export const MISSING_VAR_NAME = '???';
 
-export function formatExpr(expr: Expr, vars: VarLookup): string {
+/**
+ * `varText`: troca o nome da variável por outro texto (o interpretador usa para
+ * mostrar os valores, ex.: `(7.0 + 8.0) / 2`).
+ */
+export function formatExpr(expr: Expr, vars: VarLookup, varText?: (varId: string) => string): string {
+  const fx = (e: Expr) => formatExpr(e, vars, varText);
   switch (expr.kind) {
     case 'int':
       return formatNumber(expr.value, false);
@@ -30,12 +35,41 @@ export function formatExpr(expr: Expr, vars: VarLookup): string {
     case 'bool':
       return expr.value ? 'verdadeiro' : 'falso';
     case 'var':
-      return vars.get(expr.varId)?.name ?? MISSING_VAR_NAME;
+      return varText ? varText(expr.varId) : (vars.get(expr.varId)?.name ?? MISSING_VAR_NAME);
     case 'group':
-      return `(${formatExpr(expr.inner, vars)})`;
+      return `(${fx(expr.inner)})`;
     case 'unary':
-      return expr.op === 'neg' ? `-${formatExpr(expr.operand, vars)}` : `nao ${formatExpr(expr.operand, vars)}`;
+      return expr.op === 'neg' ? `-${fx(expr.operand)}` : `nao ${fx(expr.operand)}`;
     case 'binary':
-      return `${formatExpr(expr.left, vars)} ${expr.op} ${formatExpr(expr.right, vars)}`;
+      return `${fx(expr.left)} ${expr.op} ${fx(expr.right)}`;
   }
+}
+
+
+/** Nome curto de um bloco para mensagens e para o teste de mesa (ex.: "Leia n1"). */
+export function blockLabel(stmt: Statement, vars: VarLookup, max = 40): string {
+  const name = (id: string) => vars.get(id)?.name ?? MISSING_VAR_NAME;
+  const fx = (e: Expr) => formatExpr(e, vars);
+  let s: string;
+  switch (stmt.kind) {
+    case 'read':
+      s = `Leia ${name(stmt.varId)}`;
+      break;
+    case 'write':
+      s = `Escreva ${stmt.parts.map(fx).join(', ')}`;
+      break;
+    case 'assign':
+      s = `${name(stmt.varId)} = ${fx(stmt.value)}`;
+      break;
+    case 'if':
+      s = `Se ${fx(stmt.cond)}`;
+      break;
+    case 'while':
+      s = `Enquanto ${fx(stmt.cond)}`;
+      break;
+    case 'for':
+      s = `Para ${name(stmt.varId)} de ${fx(stmt.from)} até ${fx(stmt.to)}`;
+      break;
+  }
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }

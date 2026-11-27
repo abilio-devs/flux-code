@@ -8,20 +8,29 @@ const MIN_SCALE = 0.4;
 const MAX_SCALE = 2;
 const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
+export type ActiveTone = 'run' | 'error' | 'done';
+
 interface Props {
   layout: FlowLayout;
-  selectedId: string | null;
+  selectedId?: string | null;
   /** Blocos com problema (borda vermelha). */
-  errorIds: ReadonlySet<string>;
-  onSelectBlock(stmtId: string): void;
-  onInsert(at: InsertAt): void;
+  errorIds?: ReadonlySet<string>;
+  /** Sem esta função os blocos não são tocáveis (tela Executar). */
+  onSelectBlock?(stmtId: string): void;
+  /** Sem esta função os botões "+" não aparecem. */
+  onInsert?(at: InsertAt): void;
+  /** Bloco em execução (chave do nó: id do bloco, `inicio` ou `fim`). A tela rola até ele. */
+  activeKey?: string | null;
+  activeTone?: ActiveTone;
 }
+
+const NO_ERRORS: ReadonlySet<string> = new Set();
 
 /**
  * Fluxograma com rolagem nativa (arrastar com um dedo) e zoom com pinça,
  * Ctrl+roda do mouse ou os botões −/+.
  */
-export function FlowChart({ layout, selectedId, errorIds, onSelectBlock, onInsert }: Props) {
+export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run' }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(scale);
@@ -66,6 +75,50 @@ export function FlowChart({ layout, selectedId, errorIds, onSelectBlock, onInser
     vp.scrollTop = a.cy * scale - a.py;
     anchor.current = null;
   }, [scale]);
+
+  // Rola até o bloco em execução quando ele sai da parte visível.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    const n = activeKey ? layout.nodes.find((node) => node.key === activeKey) : undefined;
+    if (!vp || !n) return;
+    const s = scaleRef.current;
+    const left = n.x * s + sideMargin(s);
+    const top = n.y * s;
+    const w = n.w * s;
+    const h = n.h * s;
+    const pad = 16;
+    let x = vp.scrollLeft;
+    let y = vp.scrollTop;
+    if (top < y + pad || top + h > y + vp.clientHeight - pad) y = top - (vp.clientHeight - h) / 2;
+    if (left < x + pad || left + w > x + vp.clientWidth - pad) x = left - (vp.clientWidth - w) / 2;
+    if (x === vp.scrollLeft && y === vp.scrollTop) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
+    // sideMargin lê refs: não precisa estar nas dependências.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey, layout]);
+
+  // Rola até o bloco em execução quando ele sai da parte visível.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    const n = activeKey ? layout.nodes.find((node) => node.key === activeKey) : undefined;
+    if (!vp || !n) return;
+    const s = scaleRef.current;
+    const left = n.x * s + sideMargin(s);
+    const top = n.y * s;
+    const w = n.w * s;
+    const h = n.h * s;
+    const pad = 16;
+    let x = vp.scrollLeft;
+    let y = vp.scrollTop;
+    if (top < y + pad || top + h > y + vp.clientHeight - pad) y = top - (vp.clientHeight - h) / 2;
+    if (left < x + pad || left + w > x + vp.clientWidth - pad) x = left - (vp.clientWidth - w) / 2;
+    x = Math.max(0, x);
+    y = Math.max(0, y);
+    if (Math.abs(x - vp.scrollLeft) < 1 && Math.abs(y - vp.scrollTop) < 1) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
+  }, [activeKey, layout]);
 
   // Pinça (dois dedos) e Ctrl+roda. Listeners nativos porque precisam de preventDefault.
   useEffect(() => {
@@ -151,11 +204,12 @@ export function FlowChart({ layout, selectedId, errorIds, onSelectBlock, onInser
                 node={n}
                 selected={n.stmtId !== null && n.stmtId === selectedId}
                 error={n.stmtId !== null && errorIds.has(n.stmtId)}
+                active={n.key === activeKey ? activeTone : null}
                 onSelect={onSelectBlock}
               />
             ))}
 
-            {layout.inserts.map((ins) => (
+            {onInsert && layout.inserts.map((ins) => (
               <button
                 key={ins.key}
                 type="button"
@@ -190,9 +244,17 @@ export function FlowChart({ layout, selectedId, errorIds, onSelectBlock, onInser
   );
 }
 
-function Node({ node: n, selected, error, onSelect }: { node: FlowNode; selected: boolean; error: boolean; onSelect(id: string): void }) {
+interface NodeProps {
+  node: FlowNode;
+  selected: boolean;
+  error: boolean;
+  active: ActiveTone | null;
+  onSelect?(id: string): void;
+}
+
+function Node({ node: n, selected, error, active, onSelect }: NodeProps) {
   const style: CSSProperties = { left: n.x, top: n.y, width: n.w, height: n.h };
-  const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}`;
+  const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}${active ? ` is-active is-active--${active}` : ''}`;
   const content = (
     <>
       <Shape shape={n.shape} w={n.w} h={n.h} />
@@ -207,9 +269,9 @@ function Node({ node: n, selected, error, onSelect }: { node: FlowNode; selected
       {error && <span className="flow__badge" aria-hidden="true">!</span>}
     </>
   );
-  if (n.stmtId === null) {
+  if (n.stmtId === null || !onSelect) {
     return (
-      <div className={cls} style={style}>
+      <div className={cls} style={style} aria-current={active ? 'step' : undefined}>
         {content}
       </div>
     );

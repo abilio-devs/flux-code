@@ -1,0 +1,265 @@
+# CLAUDE.md — App de Lógica de Programação por Fluxogramas (celular)
+
+> **Nome do projeto:** _a definir_ (ver "Perguntas em aberto")
+> **Criado em:** 2026-11-27
+> Este arquivo é a memória viva do projeto. Ele **deve crescer** a cada sessão.
+
+---
+
+## ⚠️ Regras de trabalho (ler SEMPRE)
+
+1. **Antes de qualquer tarefa**, ler este arquivo inteiro **e** o [ROADMAP.md](ROADMAP.md). Não começar a trabalhar sem isso.
+2. **Toda decisão nova** vai para a seção "Decisões tomadas", com data e motivo. Decisão que muda uma anterior: não apagar a antiga, marcar como ~~substituída~~ e apontar a nova.
+3. **Ao concluir um item**, marcar no ROADMAP.md e registrar uma linha no "Registro de sessões" no fim deste arquivo.
+4. **Público-alvo manda:** toda decisão de interface deve **minimizar a digitação**. Se uma tela exige teclado, justificar.
+5. **Idioma:** tudo que o aluno vê é em **português do Brasil**. Identificadores de código em inglês; comentários podem ser em português.
+6. Dúvida sobre a semântica do Portugol: **o Portugol Studio / Portugol Webstudio é a referência**. Na dúvida, testar lá antes de decidir.
+7. Não inventar escopo: o que não está no MVP vai para "Ideias futuras", não para o código.
+
+---
+
+## 1. Contexto
+
+- O autor é **professor de Desenvolvimento de Sistemas** no ensino médio (alunos de ~16 anos).
+- Os alunos têm **muita dificuldade de digitar no computador**: toda a vida digital deles foi no celular.
+- Não existe uma ferramenta **para celular** que monte programas por fluxograma **e execute** o programa. Apps de fluxograma só desenham; não rodam.
+- Objetivo: ferramenta de **educação em lógica de programação**, pensada para o celular, em que o aluno monta o algoritmo como fluxograma, **vê ele rodando** e vê o código equivalente em linguagens reais.
+
+### Referências existentes (e por que não resolvem)
+| Ferramenta | O que faz | Limitação |
+|---|---|---|
+| StarUML | Modelagem UML | **Não executa programas** (era a referência inicial, mas a ideia real é a de baixo) |
+| Flowgorithm / RAPTOR | Fluxograma executável | Desktop (Windows), não funciona em celular |
+| Portugol Studio / Webstudio | Portugol em texto | Exige digitação |
+| VisuAlg | Portugol em texto | Desktop, exige digitação |
+
+### Caminho dos alunos depois da lógica
+**Python** e **C++** (por causa de **Arduino** e **ESP-32**).
+
+---
+
+## 2. Escopo do MVP
+
+**MVP = ferramenta livre:** montar o fluxograma, executar e ver o código. Sem exercícios, sem login, sem servidor.
+
+Funcionalidades do MVP:
+1. **Editor de fluxograma estruturado** (de cima para baixo), inserindo blocos por toque no "+" entre dois blocos. As setas são automáticas. É impossível montar um fluxograma inválido.
+2. **Blocos:** Início/Fim, Declarar variável, Leia, Escreva, Atribuição, Se/Senão, Enquanto, Para. (`faca-enquanto` e `escolha-caso`: ver "Perguntas em aberto".)
+3. **Montagem de expressões por fichas** (variáveis, operadores, números) num teclado próprio do app. Teclado do sistema só para nomes de variáveis e textos.
+4. **Execução:** passo a passo com o bloco atual destacado, controle de velocidade, executar tudo, parar.
+5. **Teste de mesa automático:** tabela de variáveis atualizada a cada passo.
+6. **Console** para entradas (Leia) e saídas (Escreva).
+7. **Erros em linguagem de aluno** (ex.: "Você tentou dividir por zero no bloco 'Calcular média'").
+8. **Código gerado:** Portugol (estilo Portugol Studio), **Python** e **C++**, com destaque bloco ↔ linha.
+9. **Salvar no celular**, compartilhar por **link/QR Code**, **funciona offline**.
+
+Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: ver "Perguntas em aberto".)
+
+---
+
+## 3. Decisões tomadas
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 2026-11-27 | MVP é a **ferramenta livre** (sem exercícios nem correção automática) | Validar o núcleo (montar e executar) primeiro |
+| 2026-11-27 | **Fluxograma estruturado** com inserção por "+" (sem tela livre com arrastar e conectar setas) | Tela livre no celular é frustrante; o modelo estruturado garante programas válidos |
+| 2026-11-27 | **Expressões montadas por fichas**, com o mínimo de digitação | Dificuldade de digitação do público |
+| 2026-11-27 | **A árvore de blocos é a fonte da verdade.** Fluxograma, Portugol, Python e C++ são visões geradas | Evita conversões em cadeia (fluxograma → texto → linguagem) e erros acumulados |
+| 2026-11-27 | **Pseudocódigo no estilo Portugol Studio / Portugol Webstudio** (não VisuAlg) | Usa `=` para atribuir e `==` para comparar, igual a C++ e Python; tem chaves `{}` como C++; existe versão web para quando forem ao PC |
+| 2026-11-27 | **Linguagens geradas: Python e C++** (Java fica para o futuro) | É o caminho do curso (Python, e C++ para Arduino/ESP-32) |
+| 2026-11-27 | **Divisão segue o Portugol Studio / C++:** inteiro ÷ inteiro = inteiro. Em Python o gerador emite `//` | Igual ao C++/Arduino, pegadinha clássica que vale aprender cedo. ~~Proposta anterior: `/` sempre real e `div` para inteira (estilo VisuAlg)~~ |
+| 2026-11-27 | **Tipos obrigatórios** na declaração (`inteiro`, `real`, `caracter`, `cadeia`, `logico`) | C++ exige; ensina o conceito de tipo cedo; em Python basta omitir |
+| 2026-11-27 | **Interpretador próprio** executa a árvore no celular. Não roda Python nem C++ no aparelho | C++ exigiria compilador; Python (Pyodide) pesa ~10 MB. O código gerado é para ler, comparar e copiar |
+| 2026-11-27 | **PWA** (site instalável), offline, sem servidor no MVP | Abre por link/QR, sem loja, roda em Android fraco, funciona com Wi-Fi ruim |
+| 2026-11-27 | Pseudocódigo é só uma visualização: pode ganhar "estilo VisuAlg" no futuro sem mexer no resto | Flexibilidade para outros professores |
+
+### Stack técnica (confirmada em 2026-11-27)
+- **React 19 + TypeScript 7 + Vite 8** (Node 24)
+- Fluxograma em **SVG**, com layout calculado (sem biblioteca de diagramas de tela livre)
+- **PWA** com `vite-plugin-pwa` 2 (generateSW, autoUpdate)
+- Armazenamento local: **IndexedDB** (Fase 5)
+- Testes: **Vitest 5** (unidade) + testes de equivalência dos geradores (ver §6)
+- Futuro: empacotar com **Capacitor** se precisar ir para a Play Store
+
+### Estrutura de pastas
+```
+src/
+  core/          ← o coração do app: TypeScript puro, SEM React. Tudo testado.
+    ast.ts         árvore de blocos (tipos + utilitários de percorrer)
+    tokens.ts      fichas do teclado ↔ expressão (parser com precedência)
+    typecheck.ts   tipos das expressões e regras de atribuição
+    names.ts       validação de nomes de variáveis
+    reserved.ts    palavras reservadas de Portugol, C++ e Python
+    validate.ts    validação do programa inteiro (problemas por bloco/variável)
+    examples.ts    programas de exemplo (Média das notas)
+    *.test.ts      testes ao lado de cada arquivo
+  App.tsx        tela provisória (o editor chega na Fase 2)
+scripts/gerar-icones.mjs  gera os PNG do PWA a partir do desenho de public/icone.svg
+public/          ícones
+```
+
+### Comandos
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor de desenvolvimento (porta 5173) |
+| `npm run test:run` | roda todos os testes uma vez (`npm test` fica observando) |
+| `npm run typecheck` | checa os tipos |
+| `npm run build` | checa os tipos e gera `dist/` com o PWA |
+| `npm run preview` | serve o `dist/` (porta 4173), bom para testar o modo offline |
+| `npm run icons` | regenera os ícones PNG |
+
+O nome provisório **"Lógica em Fluxo"** está em `vite.config.ts` (manifesto), `index.html` e `src/App.tsx`. Trocar nos três quando o nome for decidido.
+
+### Convenções do núcleo (`src/core`)
+- Expressões citam variáveis por **`varId`**, nunca pelo nome: renomear a variável atualiza o programa inteiro.
+- Todo bloco tem **`id`** estável e curto (o programa vai codificado em link/QR Code).
+- Parênteses que o aluno colocou viram um nó **`group`** e são preservados no código gerado.
+- Precedência dos operadores = Portugol Studio / C: `ou` < `e` < `== !=` < `< <= > >=` < `+ -` < `* / %` < unários (`-`, `nao`).
+- Mensagens de erro são **para o aluno**: português simples, dizem o que falta e, quando dá, sugerem a correção.
+
+---
+
+## 4. Arquitetura
+
+```
+             ┌→ Editor de fluxograma (SVG)   ← edição acontece aqui
+Árvore ──────┼→ Portugol (estilo Portugol Studio)
+de blocos    ├→ Python
+(AST)        ├→ C++
+             └→ Interpretador (passo a passo, teste de mesa, console)
+```
+
+- **AST/árvore de blocos:** cada nó tem `id` estável (usado no destaque bloco ↔ linha e nas mensagens de erro).
+- **Geradores** recebem a árvore e devolvem o código **mais um mapa linha → id do bloco**.
+- **Interpretador** executa a árvore com a semântica do Portugol Studio; é a única "verdade" de execução no app.
+- **Validação** roda a cada edição: nomes de variáveis, tipos e palavras reservadas.
+
+---
+
+## 5. Linguagem: Portugol (estilo Portugol Studio)
+
+### Tipos
+`inteiro`, `real`, `caracter`, `cadeia`, `logico` (valores `verdadeiro` / `falso`)
+
+### Operadores
+| Categoria | Portugol | C++ | Python |
+|---|---|---|---|
+| Atribuição | `=` | `=` | `=` |
+| Aritméticos | `+ - * / %` | `+ - * / %` | `+ - * / %` (e `//` para inteiros) |
+| Relacionais | `== != < <= > >=` | iguais | iguais |
+| Lógicos | `e`, `ou`, `nao` | `&&`, `\|\|`, `!` | `and`, `or`, `not` |
+
+### Comandos (MVP)
+```
+programa {
+  funcao inicio() {
+    real nota
+    escreva("Digite a nota: ")
+    leia(nota)
+    se (nota >= 7) {
+      escreva("Aprovado")
+    } senao {
+      escreva("Reprovado")
+    }
+    enquanto (cond) { ... }
+    para (inteiro i = 1; i <= 10; i++) { ... }
+  }
+}
+```
+
+### Regras de nomes de variáveis
+- Sem acentos, sem espaços, começa com letra; letras, números e `_`.
+- **Proibidas** as palavras reservadas do Portugol, de C++ (`int`, `class`, `new`, `delete`...) e de Python (`print`, `input`, `def`, `class`, `list`...). O app recusa com mensagem amigável.
+
+---
+
+## 6. Geração de código: armadilhas e soluções
+
+| Problema | Exemplo | Solução |
+|---|---|---|
+| Divisão inteira | `7 / 2` → `3` em C++, `3.5` em Python | Inteiro ÷ inteiro → `//` em Python |
+| `para` inclusivo | `i <= 10` | Python: `range(1, 11)`; o gerador soma +1 |
+| `faca-enquanto` | Não existe em Python | `while True: ... if not cond: break` |
+| Entrada tipada | `leia(nota)` com `nota` real | Python `float(input())`; C++ `cin >> nota` |
+| Saída com vários valores | `escreva("Média: ", m)` | Python `print("Média: ", m, sep="", end="")`; C++ `cout << "Média: " << m` |
+| Formato de real | `7.0` vs `7` | Definir regra no interpretador; avisar que pode variar entre linguagens |
+| Palavras reservadas | variável `print` | Bloqueada na validação |
+| Cerimônia do C++ | `#include`, `int main()` | Mostrar esmaecido; destacar a lógica |
+| `nao` em Python | `not` é mais fraco que comparações em Python: `nao a == b` ≠ `not a == b` | O gerador Python põe parênteses: `(not a) == b` |
+| Juntar texto com número | `"Média: " + media` funciona em Portugol, mas não compila em C++ | Gerador C++ usa `to_string()` ou separa com `<<` |
+
+**Garantia de qualidade:** em desenvolvimento, testes automáticos geram Python/C++ de programas-exemplo, **rodam com Python e g++ reais** e comparam a saída com o interpretador do app.
+
+---
+
+## 7. Princípios de UX (mobile first)
+
+- Alvo de toque ≥ 44px; uso com uma mão; nada de toque duplo nem arrastar como única forma de agir.
+- Telas principais: **Editor**, **Executar** (fluxograma + teste de mesa + console) e **Código** (abas Portugol / Python / C++).
+- Cores e formas clássicas de fluxograma: início/fim (oval), processo (retângulo), entrada/saída (paralelogramo), decisão (losango).
+- Feedback imediato: o bloco com erro fica destacado com uma explicação curta.
+- Funcionar bem em Android de entrada (pouca memória, tela pequena).
+
+---
+
+## 8. Ideias futuras (fora do MVP)
+
+- **Exercícios com correção automática** (casos de teste prontos).
+- **Painel do professor / turmas**: exige servidor e login. Alunos menores de idade → **LGPD com cuidado redobrado**.
+- **Modo Arduino:** fluxograma com `setup()` / `loop()`, blocos como `ligar pino`, `ler botão`, `esperar ms`, e LED/botão **simulados na tela**.
+- **MicroPython no ESP-32**: ponte do Python para o hardware.
+- **Java** como linguagem gerada.
+- **Estilo VisuAlg** como opção de visualização do pseudocódigo.
+- Vetores e funções (se não entrarem no MVP).
+- Publicar na Play Store via Capacitor.
+
+---
+
+## 9. Perguntas em aberto
+
+- [ ] **Nome do app.**
+- [ ] **Vetores e funções** entram no MVP ou ficam para depois?
+- [ ] **`faca-enquanto` e `escolha-caso`** entram no MVP?
+- [ ] Os celulares dos alunos: maioria Android? Têm internet na sala?
+- [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`.
+- [ ] Onde hospedar o PWA (GitHub Pages, Netlify, Vercel...).
+
+### Propostas do protótipo (validar com o professor)
+- [ ] **Leia com "pergunta" embutida:** o bloco Leia tem um texto opcional de pergunta e gera `escreva("...")` + `leia(x)` (em Python vira um `input("...")` só). Diminui o número de blocos.
+- [ ] **Variáveis numa faixa no topo do editor** (fichas com nome e tipo), sem bloco de declaração no fluxograma. As declarações aparecem só no código gerado.
+- [ ] **Hexágono roxo para repetição** (Enquanto / Para), como no Flowgorithm.
+- [ ] **Teste de mesa com uma linha por bloco que altera variáveis**, destacando a célula que mudou.
+- [ ] **Explicação de cada passo** em texto (ex.: `media >= 7 → 7.5 >= 7 → verdadeiro`).
+- [ ] **Validação da expressão enquanto o aluno monta**, com mensagens como "Falta fechar um parêntese" e "O % só funciona com inteiros".
+
+---
+
+## 10. Glossário
+
+- **Teste de mesa:** tabela que acompanha o valor das variáveis a cada passo do algoritmo.
+- **AST / árvore de blocos:** estrutura de dados interna que representa o programa.
+- **PWA:** Progressive Web App, site que se instala no celular como app e funciona offline.
+
+---
+
+## 11. Protótipo e referências visuais
+
+- **Protótipo das telas (canvas de design):** https://claude.ai/artifact/TmJ3CGJ75dXxJVPxHXBb15
+  - 1 · Montar (editor), 2 · Inserir bloco, 3 · Montar expressão (interativo), 4 · Executar + teste de mesa (interativo), 5 · Código gerado (interativo)
+  - Programa de exemplo: **Média das notas** (lê n1 e n2, calcula a média, escreve Aprovado/Reprovado)
+- **Cores por tipo de bloco** (preenchimento / borda / texto):
+  - Início/Fim: `#E8EAEF` / `#5B6272` / `#1B1F2A` (oval)
+  - Leia/Escreva: `#DDF3EE` / `#1F8A70` / `#0E4D3E` (paralelogramo)
+  - Atribuição: `#E3EBFF` / `#2457D6` / `#15306F` (retângulo)
+  - Decisão: `#FFEBD9` / `#C4620A` / `#6B3205` (losango)
+  - Repetição: `#EFE6FF` / `#7A4BD1` / `#3E2475` (hexágono)
+- Fontes: **Inter** (interface) e **JetBrains Mono** (código e expressões). Cor de destaque: `#2457D6`.
+
+---
+
+## 12. Registro de sessões
+
+| Data | O que foi feito |
+|---|---|
+| 2026-11-27 | Concepção do projeto, decisões iniciais, criação do CLAUDE.md e do ROADMAP.md, protótipo visual das telas |
+| 2026-11-27 | **Fase 1 concluída:** projeto Vite + React + TS, PWA (manifesto, ícones, service worker, verificado no navegador), núcleo em `src/core` (árvore de blocos, fichas → expressão, tipos, nomes, validação), 41 testes passando. As propostas do protótipo ainda não foram validadas pelo professor; o `prompt` do Leia já está no modelo como opcional. |

@@ -135,6 +135,13 @@
 - [x] Aba "ƒ Prontas" no teclado, com explicação ao tocar; Portugol com `inclua biblioteca`, Python com `import math/random`, C++ com `#include` e funções auxiliares; 3 programas de equivalência
 ---
 
+## Correções dos relatórios (2026-11-28)
+Relatórios em `docs/relatorios/bugs.md` (19 bugs) e `docs/relatorios/ux.md` (20 problemas, 12 quick wins).
+- [x] Bugs altos 1 a 5: percorredor único de expressões (`subExprs`/`someExpr`/`forEachExpr` no `ast.ts`), bibliotecas das constantes, Para → `while` no Python com vetor/chamada, função usada dentro de função pronta não pode ser apagada, parâmetro usado não pode sair, link/backup com referência apagada abre assim mesmo
+- [ ] Bugs médios (6 a 13) e baixos (14 a 19)
+- [ ] Quick wins de UX
+- [ ] Problemas de UX de severidade alta (painel que fecha sozinho, botão Passo que pula, zoom cobrindo o bloco, zoom inicial pequeno)
+
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)
 - [ ] Exercícios com correção automática
 - [ ] Modo Arduino (setup/loop, LED e botão simulados)

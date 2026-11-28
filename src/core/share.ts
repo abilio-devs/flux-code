@@ -18,6 +18,9 @@ const TYPE_CODE: Record<DataType, string> = { inteiro: 'i', real: 'r', caracter:
 const CODE_TYPE = new Map(DATA_TYPES.map((t) => [TYPE_CODE[t], t]));
 const BINARY_OPS: readonly BinaryOp[] = ['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>=', 'e', 'ou'];
 
+/** Id dado a uma referência pendurada (variável ou função apagada) ao abrir um link. */
+const DELETED_REF = 'apagada';
+
 /** Limites contra links gigantes ou malfeitos. */
 const LIMITS = { name: 60, vars: 100, nodes: 5000, depth: 60, text: 500, decoded: 200_000 } as const;
 
@@ -98,7 +101,7 @@ export function packProgram(p: Program): Packed {
   // Sem funções nem cartões arrumados: formato 1 (mais curto, e abre em versões antigas do app).
   if (functions.length === 0 && !p.cards) return [1, p.name, p.variables.map(packVar), p.body.map(st)];
   const packedFns = functions.map((f) => [f.name, f.returnType ? TYPE_CODE[f.returnType] : null, f.params.map(packVar), f.locals.map(packVar), f.body.map(st)]);
-  const cards = Object.entries(p.cards ?? {}).map(([key, pos]) => [key === MAIN ? 'm' : fi(key), pos.x, pos.y]);
+  const cards = Object.entries(p.cards ?? {}).filter(([key]) => key === MAIN || fnIndex.has(key)).map(([key, pos]) => [key === MAIN ? 'm' : fi(key), pos.x, pos.y]);
   return [2, p.name, p.variables.map(packVar), p.body.map(st), packedFns, cards];
 }
 
@@ -149,8 +152,11 @@ export function unpackProgram(data: unknown): Program | null {
     });
     const variables: Variable[] = [...mainVars, ...fnHeads.flatMap((f) => [...f.params, ...f.locals])];
     if (variables.length > LIMITS.vars * 3) bad();
+    // -1 = referência a algo que foi apagado. O programa abre assim mesmo: o
+    // editor mostra "???" e a validação pede para escolher outra.
     const fnId = (x: unknown): string => {
       if (typeof x !== 'number' || !Number.isInteger(x)) bad();
+      if (x === -1) return DELETED_REF;
       return fnHeads[x as number]?.id ?? bad();
     };
     let nodes = 0;
@@ -159,6 +165,7 @@ export function unpackProgram(data: unknown): Program | null {
     };
     const varId = (x: unknown): string => {
       if (typeof x !== 'number' || !Number.isInteger(x)) bad();
+      if (x === -1) return DELETED_REF;
       return variables[x as number]?.id ?? bad();
     };
     const ex = (x: unknown, depth: number): Expr => {
@@ -285,6 +292,7 @@ export function unpackProgram(data: unknown): Program | null {
         if (!isArr(rc) || rc.length !== 3) bad();
         const [k, x, y] = rc as unknown[];
         const key = k === 'm' ? MAIN : fnId(k);
+        if (key === DELETED_REF) continue;
         cards[key] = { x: Math.max(0, Math.min(20_000, finite(x))), y: Math.max(0, Math.min(20_000, finite(y))) };
       }
       program.cards = cards;

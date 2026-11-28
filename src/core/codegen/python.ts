@@ -6,7 +6,7 @@
  * - texto + número precisa de `str()`;
  * - `para` vira `range`, ou `while` quando o `range` daria resultado diferente.
  */
-import { allVariables, childLists, programBodies, walkStatements, type DataType, type Variable, type Expr, type ForStmt, type Program, type Statement } from '../ast';
+import { allVariables, childLists, exprVarIds, someExpr, programBodies, walkStatements, type DataType, type Variable, type Expr, type ForStmt, type Program, type Statement } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { BUILTINS } from '../builtins';
@@ -87,39 +87,23 @@ function readCall(type: DataType, prompt: string | undefined): string {
  * nem no "até" dentro do laço, e o contador não é lido depois do laço.
  */
 function forNeedsWhile(program: Program, loop: ForStmt): boolean {
-  const watched = new Set([loop.varId]);
-  const collect = (e: Expr): void => {
-    if (e.kind === 'var') watched.add(e.varId);
-    else if (e.kind === 'unary') collect(e.operand);
-    else if (e.kind === 'group') collect(e.inner);
-    else if (e.kind === 'binary') {
-      collect(e.left);
-      collect(e.right);
-    }
-  };
-  collect(loop.to);
+  // Uma chamada no "até" pode escrever na tela ou mudar um vetor a cada volta:
+  // o `range` chamaria uma vez só.
+  if (someExpr(loop.to, (e) => e.kind === 'call')) return true;
+  const watched = new Set([loop.varId, ...exprVarIds(loop.to)]);
+  const vectorInTo = someExpr(loop.to, (e) => e.kind === 'index');
   for (const s of walkStatements(loop.body)) {
     if ((s.kind === 'assign' || s.kind === 'read' || s.kind === 'for') && watched.has(s.varId)) return true;
+    // Uma função chamada no corpo pode mudar o vetor (ele vai por referência).
+    if (vectorInTo && (s.kind === 'call' || exprsOf(s).some((e) => someExpr(e, (x) => x.kind === 'call')))) return true;
     // Um Pare dentro do Para: o range e o while dão o mesmo resultado, nada a fazer.
   }
   return programBodies(program).some(({ body }) => readsOutside(body, loop));
 }
 
+/** O contador é lido em algum lugar fora deste laço (em qualquer parte de uma expressão)? */
 function readsOutside(list: Statement[], loop: ForStmt): boolean {
-  const mentions = (e: Expr): boolean => {
-    switch (e.kind) {
-      case 'var':
-        return e.varId === loop.varId;
-      case 'unary':
-        return mentions(e.operand);
-      case 'group':
-        return mentions(e.inner);
-      case 'binary':
-        return mentions(e.left) || mentions(e.right);
-      default:
-        return false;
-    }
-  };
+  const mentions = (e: Expr): boolean => exprVarIds(e).includes(loop.varId);
   for (const s of list) {
     if (s === loop) continue;
     if (exprsOf(s).some(mentions)) return true;

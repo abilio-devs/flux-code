@@ -4,6 +4,7 @@
  */
 import {
   MAIN,
+  forEachExpr,
   programBodies,
   type Expr,
   type FunctionDef,
@@ -287,17 +288,9 @@ export function deleteFunction(program: Program, id: string): Program {
 /** Quantas chamadas existem para esta função (para impedir apagar). */
 export function functionUsage(program: Program, fnId: string): number {
   let count = 0;
-  const visit = (e: Expr): void => {
-    if (e.kind === 'call') {
-      if (e.fnId === fnId) count++;
-      e.args.forEach(visit);
-    } else if (e.kind === 'binary') {
-      visit(e.left);
-      visit(e.right);
-    } else if (e.kind === 'unary') visit(e.operand);
-    else if (e.kind === 'group') visit(e.inner);
-    else if (e.kind === 'index') e.indices.forEach(visit);
-  };
+  const visit = (e: Expr) => forEachExpr(e, (x) => {
+    if (x.kind === 'call' && x.fnId === fnId) count++;
+  });
   for (const { body } of programBodies(program)) {
     for (const s of walkStatements(body)) {
       if (s.kind === 'call' && s.fnId === fnId) count++;

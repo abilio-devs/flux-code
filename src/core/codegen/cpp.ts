@@ -6,7 +6,7 @@
  * - logico aparece como verdadeiro/falso (o cout mostraria 1/0);
  * - cadeia é lida com `getline` (para aceitar espaços).
  */
-import { allVariables, type DataType, type Expr, type FunctionDef, type Program, type Statement, type Variable } from '../ast';
+import { allVariables, someExpr, type DataType, type Expr, type FunctionDef, type Program, type Statement, type Variable } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { BUILTINS } from '../builtins';
@@ -246,20 +246,7 @@ export function generateCpp(program: Program): GeneratedCode {
 
 /** Algum caractere com acento (fora do ASCII) num valor do tipo caracter? */
 function usesAccentedChar(program: Program): boolean {
-  const visit = (e: Expr): boolean => {
-    switch (e.kind) {
-      case 'char':
-        return e.value.charCodeAt(0) > 127;
-      case 'unary':
-        return visit(e.operand);
-      case 'group':
-        return visit(e.inner);
-      case 'binary':
-        return visit(e.left) || visit(e.right);
-      default:
-        return false;
-    }
-  };
+  const visit = (e: Expr): boolean => someExpr(e, (x) => x.kind === 'char' && x.value.charCodeAt(0) > 127);
   for (const s of allStatements(program)) if (exprsOf(s).some(visit)) return true;
   return false;
 }

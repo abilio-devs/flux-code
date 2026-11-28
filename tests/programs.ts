@@ -372,4 +372,47 @@ export const CASES: Case[] = [
     inputs: [],
   },  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
   ...EXAMPLES.filter((e) => !e.random).map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
+  // ---- bugs do relatório de 2026-11-28 (docs/relatorios/bugs.md) ----
+  {
+    name: 'função pronta na posição do vetor (bug 1)',
+    program: prog('Pronta na posição', [vetor('v', 'inteiro', 5)], [
+      atribPos('v', [pronta('numero_caracteres', pronta('caixa_alta', txt('ab')))], int(7)),
+      escreva(pos('v', int(2))),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'constante com função pronta (bug 2)',
+    program: prog('Constante pronta', [constante('R', 'real', pronta('raiz', real(2)))], [escreva(v('R'))]),
+    inputs: [],
+  },
+  {
+    name: 'contador lido depois do laço dentro de v[i] (bug 4)',
+    program: prog('Contador no vetor', [vetor('w', 'inteiro', 5), variavel('i', 'inteiro')], [
+      para('i', int(0), int(3), 1, [atribPos('w', [v('i')], int(0))]),
+      atribPos('w', [v('i')], int(9)),
+      escreva(pos('w', int(3)), txt(' '), pos('w', int(4))),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'contador lido depois do laço numa função pronta (bug 4)',
+    program: prog('Contador na pronta', [variavel('i', 'inteiro')], [para('i', int(1), int(3), 1, []), escreva(pronta('valor_absoluto', v('i')))]),
+    inputs: [],
+  },
+  {
+    name: '"até" do Para com vetor mudado no corpo (bug 5)',
+    program: prog('Até com vetor', [vetor('lim', 'inteiro', 1), variavel('i', 'inteiro')], [
+      atribPos('lim', [int(0)], int(3)),
+      para('i', int(1), pos('lim', int(0)), 1, [escreva(v('i')), atribPos('lim', [int(0)], int(2))]),
+    ]),
+    inputs: [],
+  },
+  {
+    name: '"até" do Para chama função que escreve (bug 5)',
+    program: prog('Até com função', [variavel('i', 'inteiro')], [para('i', int(1), chama('tres'), 1, [])], [
+      funcao('tres', 'inteiro', [], [], [escreva(txt('*')), retorne(int(2))]),
+    ]),
+    inputs: [],
+  },
 ];

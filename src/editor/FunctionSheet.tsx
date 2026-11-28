@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { DATA_TYPES, allVariables, newId, type DataType, type FunctionDef, type Program, type Variable } from '../core/ast';
 import { checkVariableName } from '../core/names';
+import { variableUsage } from '../core/edit';
 import { PanelHeader, Sheet } from './Sheet';
 
 interface Props {
@@ -31,6 +32,9 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
   const nameIssue = name === '' ? null : checkVariableName(name, others, editing?.id);
   const paramIssues = params.map((p) => (p.name === '' ? 'Dê um nome ao parâmetro.' : checkVariableName(p.name, [...params, ...(editing?.locals ?? [])], p.id)?.message ?? null));
   const blocked = name === '' || nameIssue !== null || paramIssues.some((m) => m !== null);
+
+  // Parâmetro já usado nos blocos da função não pode sair (o bloco ficaria citando nada).
+  const paramUsage = (id: string) => (editing?.params.some((p) => p.id === id) ? variableUsage(program, id) : 0);
 
   const setParam = (i: number, patch: Partial<Variable>) => setParams((ps) => ps.map((p, k) => (k === i ? { ...p, ...patch } : p)));
 
@@ -106,12 +110,23 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
               >
                 [ ]
               </button>
-              <button type="button" className="icon-btn" aria-label={`Tirar o parâmetro ${p.name || i + 1}`} onClick={() => setParams((ps) => ps.filter((_, k) => k !== i))}>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Tirar o parâmetro ${p.name || i + 1}`}
+                disabled={paramUsage(p.id) > 0}
+                onClick={() => setParams((ps) => ps.filter((_, k) => k !== i))}
+              >
                 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               </button>
               {paramIssues[i] && <p className="field__hint is-error param-row__msg">{paramIssues[i]}</p>}
+              {!paramIssues[i] && paramUsage(p.id) > 0 && (
+                <p className="field__hint param-row__msg">
+                  {p.name} é usado em {paramUsage(p.id)} {paramUsage(p.id) === 1 ? 'bloco' : 'blocos'} da função. Para tirar, apague esses usos primeiro.
+                </p>
+              )}
             </div>
           ))}
           <button type="button" className="btn btn--soft" onClick={() => setParams((ps) => [...ps, { id: newId(), name: '', type: 'inteiro' }])}>

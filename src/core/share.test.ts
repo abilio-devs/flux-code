@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { codeText, generatePortugol } from './codegen';
 import { EXAMPLES, mediaDasNotas } from './examples';
 import { decodeBackup, decodeProgram, encodeBackup, encodeProgram, packProgram, readShareHash, shareUrl, unpackProgram } from './share';
+import type { Program } from './ast';
+import { deleteFunction, functionUsage } from './edit';
+import { validateProgram } from './validate';
 
 const b64url = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -104,5 +107,30 @@ describe('link com funções (formato 2)', () => {
     expect(codeText(generatePortugol(back!))).toBe(codeText(generatePortugol(p)));
     const gId = back!.functions![1]!.id;
     expect(back!.cards).toEqual({ main: { x: 0, y: 0 }, [gId]: { x: 480, y: 96 } });
+  });
+});
+
+describe('referência pendurada (bug 3 de 2026-11-28)', () => {
+  // Função dois() chamada só dentro de uma função pronta: raiz(dois()).
+  const fn = { id: 'f1', name: 'dois', returnType: 'real' as const, params: [], locals: [], body: [{ kind: 'return' as const, id: 'r1', value: { kind: 'real' as const, value: 2 } }] };
+  const p: Program = {
+    version: 2,
+    name: 'Raiz de dois',
+    variables: [],
+    functions: [fn],
+    body: [{ kind: 'write', id: 'w1', parts: [{ kind: 'builtin', name: 'raiz', args: [{ kind: 'call', fnId: 'f1', args: [] }] }] }],
+  };
+
+  it('conta a chamada dentro de uma função pronta (não deixa apagar)', () => {
+    expect(functionUsage(p, 'f1')).toBe(1);
+  });
+
+  it('programa com referência apagada ainda abre pelo link e pelo backup, com o problema apontado', () => {
+    const broken = deleteFunction(p, 'f1');
+    const back = unpackProgram(packProgram(broken));
+    expect(back).not.toBeNull();
+    expect(validateProgram(back!).some((i) => i.message.includes('apagada'))).toBe(true);
+    const restored = decodeBackup(encodeBackup([broken]));
+    expect(restored?.skipped ?? 0).toBe(0);
   });
 });

@@ -331,6 +331,40 @@ export function statementExprs(stmt: Statement): Expr[] {
   }
 }
 
+/** Partes diretas de uma expressão (operandos, posições, argumentos). */
+export function subExprs(expr: Expr): Expr[] {
+  switch (expr.kind) {
+    case 'unary':
+      return [expr.operand];
+    case 'binary':
+      return [expr.left, expr.right];
+    case 'group':
+      return [expr.inner];
+    case 'index':
+      return expr.indices;
+    case 'call':
+    case 'builtin':
+      return expr.args;
+    default:
+      return [];
+  }
+}
+
+/**
+ * Algum pedaço da expressão (ela mesma ou qualquer parte, em qualquer
+ * profundidade) satisfaz `test`? Use este percorredor em vez de escrever um
+ * `switch` parcial: assim nenhum tipo de nó fica de fora.
+ */
+export function someExpr(expr: Expr, test: (e: Expr) => boolean): boolean {
+  return test(expr) || subExprs(expr).some((e) => someExpr(e, test));
+}
+
+/** Visita a expressão e todas as partes dela, em qualquer profundidade. */
+export function forEachExpr(expr: Expr, visit: (e: Expr) => void): void {
+  visit(expr);
+  for (const e of subExprs(expr)) forEachExpr(e, visit);
+}
+
 /** Ids de todas as variáveis citadas numa expressão. */
 export function exprVarIds(expr: Expr, out: string[] = []): string[] {
   switch (expr.kind) {

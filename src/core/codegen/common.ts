@@ -4,7 +4,7 @@
  * Cada gerador devolve LINHAS, e cada linha sabe de qual bloco veio
  * (`blockId`). É isso que permite o destaque bloco ↔ linha na tela Código.
  */
-import { programBodies, walkStatements, type BinaryOp, type DataType, type Expr, type Program, type Statement } from '../ast';
+import { forEachExpr, programBodies, someExpr, statementExprs, walkStatements, type BinaryOp, type DataType, type Expr, type Program, type Statement } from '../ast';
 import type { BuiltinName } from '../builtins';
 import { inferType, type VarLookup } from '../typecheck';
 
@@ -77,49 +77,20 @@ export function concatParts(expr: Expr, vars: VarLookup): Expr[] {
 
 /** Algum bloco do programa usa este operador entre dois inteiros? (para os avisos) */
 export function usesIntOp(program: Program, vars: VarLookup, ops: readonly BinaryOp[]): boolean {
-  const visit = (e: Expr): boolean => {
-    switch (e.kind) {
-      case 'binary':
-        if (ops.includes(e.op) && typeOf(e.left, vars) === 'inteiro' && typeOf(e.right, vars) === 'inteiro') return true;
-        return visit(e.left) || visit(e.right);
-      case 'unary':
-        return visit(e.operand);
-      case 'group':
-        return visit(e.inner);
-      default:
-        return false;
-    }
-  };
+  const hit = (e: Expr): boolean => e.kind === 'binary' && ops.includes(e.op) && typeOf(e.left, vars) === 'inteiro' && typeOf(e.right, vars) === 'inteiro';
   for (const s of allStatements(program)) {
-    if (exprsOf(s).some(visit)) return true;
+    if (exprsOf(s).some((e) => someExpr(e, hit))) return true;
   }
   return false;
 }
 
+/**
+ * Todas as expressões de um bloco (sem descer nos blocos filhos), inclusive as
+ * posições de vetor do Leia e da Atribuição e a variável do Escolha.
+ */
 export function exprsOf(s: Statement): Expr[] {
-  switch (s.kind) {
-    case 'read':
-    case 'break':
-    case 'comment':
-      return [];
-    case 'switch':
-      return [{ kind: 'var', varId: s.varId }, ...s.cases.flatMap((c) => c.values)];
-    case 'dowhile':
-      return [s.cond];
-    case 'call':
-      return s.args;
-    case 'return':
-      return s.value ? [s.value] : [];
-    case 'write':
-      return s.parts;
-    case 'assign':
-      return [s.value];
-    case 'if':
-    case 'while':
-      return [s.cond];
-    case 'for':
-      return [s.from, s.to];
-  }
+  if (s.kind === 'switch') return [{ kind: 'var', varId: s.varId }, ...s.cases.flatMap((c) => c.values)];
+  return statementExprs(s);
 }
 
 /** Algum Escreva mostra um número real? (o C++ mostra reais de outro jeito) */
@@ -148,33 +119,12 @@ export function* allStatements(program: Program): Generator<Statement> {
 /** Funções prontas usadas no programa (para as bibliotecas, imports e #includes). */
 export function usedBuiltins(program: Program): Set<BuiltinName> {
   const used = new Set<BuiltinName>();
-  const visit = (e: Expr): void => {
-    switch (e.kind) {
-      case 'builtin':
-        used.add(e.name);
-        e.args.forEach(visit);
-        break;
-      case 'call':
-        e.args.forEach(visit);
-        break;
-      case 'binary':
-        visit(e.left);
-        visit(e.right);
-        break;
-      case 'unary':
-        visit(e.operand);
-        break;
-      case 'group':
-        visit(e.inner);
-        break;
-      case 'index':
-        e.indices.forEach(visit);
-        break;
-      default:
-        break;
-    }
-  };
+  const visit = (e: Expr) => forEachExpr(e, (x) => {
+    if (x.kind === 'builtin') used.add(x.name);
+  });
   for (const s of allStatements(program)) exprsOf(s).forEach(visit);
+  // O valor das constantes também pode usar funções prontas (ex.: R = raiz(2.0)).
+  for (const v of program.variables) if (v.constValue) visit(v.constValue);
   return used;
 }
 

@@ -16,6 +16,17 @@ type Ctx = 'top' | 'logic' | 'compare' | 'arith' | 'unary';
 
 const boolText = (code: string) => `"verdadeiro" if ${code} else "falso"`;
 
+/**
+ * Valor que vai para um lugar do tipo `target` (parâmetro, variável, retorno,
+ * constante). Real recebendo inteiro: no Python continuaria inteiro e mostraria
+ * `7` em vez de `7.0`, então vira `7.0` ou `float(...)`.
+ */
+function pyAs(e: Expr, target: Pick<Variable, 'type' | 'dims'> | undefined, vars: VarLookup): string {
+  if (target?.type !== 'real' || target.dims || typeOf(e, vars) !== 'inteiro') return pyExpr(e, vars);
+  if (e.kind === 'int') return formatNumber(e.value, true);
+  return `float(${pyExpr(e, vars)})`;
+}
+
 export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
   const py = (x: Expr, c: Ctx) => pyExpr(x, vars, c);
   switch (e.kind) {
@@ -30,8 +41,10 @@ export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
       return e.value ? 'True' : 'False';
     case 'var':
       return vars.get(e.varId)?.name ?? '???';
-    case 'call':
-      return `${vars.fns?.get(e.fnId)?.name ?? '???'}(${e.args.map((a) => py(a, 'top')).join(', ')})`;
+    case 'call': {
+      const fn = vars.fns?.get(e.fnId);
+      return `${fn?.name ?? '???'}(${e.args.map((a, i) => pyAs(a, fn?.params[i], vars)).join(', ')})`;
+    }
     case 'builtin':
       return BUILTINS[e.name].python(e.args.map((a) => (argNeedsParens(a) ? `(${py(a, 'top')})` : py(a, 'top'))));
     case 'index':
@@ -142,11 +155,8 @@ export function generatePython(program: Program): GeneratedCode {
       }
       case 'assign': {
         const v = vars.get(s.varId);
-        let value = px(s.value);
         // Variável real recebendo inteiro: no Python continuaria inteiro (mostraria 7 e não 7.0).
-        if (v?.type === 'real' && typeOf(s.value, vars) === 'inteiro') {
-          value = s.value.kind === 'int' ? formatNumber(s.value.value, true) : `float(${value})`;
-        }
+        const value = pyAs(s.value, v && { type: v.type }, vars);
         out.line(`${target(s.varId, s.indices)} = ${value}`, s.id);
         break;
       }
@@ -212,7 +222,7 @@ export function generatePython(program: Program): GeneratedCode {
         out.line(`# ${s.text}`, s.id);
         break;
       case 'call':
-        out.line(`${vars.fns?.get(s.fnId)?.name ?? '???'}(${s.args.map(px).join(', ')})`, s.id);
+        out.line(`${vars.fns?.get(s.fnId)?.name ?? '???'}(${s.args.map((a, i) => pyAs(a, vars.fns?.get(s.fnId)?.params[i], vars)).join(', ')})`, s.id);
         break;
       case 'return': {
         const fn = owner;
@@ -220,9 +230,7 @@ export function generatePython(program: Program): GeneratedCode {
           out.line('return', s.id);
           break;
         }
-        let value = px(s.value);
-        if (fn?.returnType === 'real' && typeOf(s.value, vars) === 'inteiro') value = s.value.kind === 'int' ? formatNumber(s.value.value, true) : `float(${value})`;
-        out.line(`return ${value}`, s.id);
+        out.line(`return ${pyAs(s.value, fn?.returnType ? { type: fn.returnType } : undefined, vars)}`, s.id);
         break;
       }
     }
@@ -241,7 +249,7 @@ export function generatePython(program: Program): GeneratedCode {
   const consts = program.variables.filter((v) => v.constValue);
   for (const v of consts) {
     const value = v.constValue!;
-    const text = v.type === 'real' && value.kind === 'int' ? formatNumber(value.value, true) : px(value);
+    const text = pyAs(value, { type: v.type }, vars);
     out.line(`${v.name} = ${text}`);
   }
   // Vetores e matrizes precisam ser criados com o tamanho (o Python não tem vetor de tamanho fixo).

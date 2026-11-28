@@ -114,7 +114,13 @@ const bad = (): never => {
   throw new Bad();
 };
 const isArr = (x: unknown): x is unknown[] => Array.isArray(x);
-const str = (x: unknown, max: number = LIMITS.text): string => (typeof x === 'string' && x.length <= max ? x : bad());
+/**
+ * Texto vindo do link. Quebra de linha e outros caracteres de controle viram
+ * espaço: um comentário com quebra de linha viraria código de verdade no Python.
+ */
+const str = (x: unknown, max: number = LIMITS.text): string =>
+  // eslint-disable-next-line no-control-regex
+  typeof x === 'string' && x.length <= max ? x.replace(/[\u0000-\u001f\u007f]/g, ' ') : bad();
 const finite = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? x : bad());
 
 export function unpackProgram(data: unknown): Program | null {

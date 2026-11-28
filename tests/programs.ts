@@ -415,4 +415,57 @@ export const CASES: Case[] = [
     ]),
     inputs: [],
   },
+  {
+    name: 'parâmetro real recebe inteiro (bug 6)',
+    program: prog('Parâmetro real', [], [{ kind: 'call', id: id(), fnId: 'mostra', args: [int(7)] }], [funcao('mostra', null, [variavel('x', 'real')], [], [escreva(v('x'))])]),
+    inputs: [],
+  },
+  {
+    name: 'constante real com conta inteira (bug 7)',
+    program: prog('Constante real', [constante('K', 'real', neg(int(5))), constante('K2', 'real', op('*', int(2), int(3)))], [escreva(v('K'), txt(' '), v('K2'))]),
+    inputs: [],
+  },
+  {
+    name: 'real grande e pequeno (bug 10)',
+    program: prog('Real grande', [variavel('f', 'real'), variavel('i', 'inteiro'), variavel('x', 'real')], [
+      atrib('f', real(1)),
+      para('i', int(1), int(20), 1, [atrib('f', op('*', v('f'), v('i')))]),
+      escreva(v('f')),
+      atrib('x', op('/', real(1), real(10000000))),
+      escreva(v('x')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'texto vazio e espaços no começo (bug 11)',
+    program: prog('Texto vazio', [variavel('n', 'inteiro'), variavel('a', 'cadeia'), variavel('b', 'cadeia')], [
+      leia('n'),
+      leia('a'),
+      leia('b'),
+      escreva(txt('['), v('n'), txt('|'), v('a'), txt('|'), v('b'), txt(']')),
+    ]),
+    inputs: ['3', '', '  Ana'],
+  },
+  {
+    name: 'escreva com funções que escrevem (bug 12)',
+    program: prog('Ordem do cout', [], [escreva(chama('f', int(1)), txt(' '), chama('f', int(2)))], [
+      funcao('f', 'inteiro', [variavel('k', 'inteiro')], [], [escreva(txt('<'), v('k'), txt('>')), retorne(v('k'))]),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'arredondar inteiro (bug 16)',
+    program: prog('Arredondar inteiro', [variavel('n', 'inteiro')], [atrib('n', int(7)), escreva(pronta('arredondar', v('n'), int(0)))]),
+    inputs: [],
+  },
+  {
+    name: 'menos zero real (bug 17)',
+    program: prog('Menos zero', [variavel('a', 'real'), variavel('b', 'real')], [atrib('a', real(0)), atrib('b', neg(v('a'))), escreva(v('b'))]),
+    inputs: [],
+  },
+  {
+    name: 'texto com ??! (bug 19)',
+    program: prog('Trigrafo', [], [escreva(txt('Tem certeza??! E isso?'))]),
+    inputs: [],
+  },
 ];

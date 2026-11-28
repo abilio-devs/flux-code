@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from '../core/ast';
 import { BUILTIN_LIST, type Builtin } from '../core/builtins';
 import { quoteText } from '../core/format';
@@ -166,11 +166,25 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
   const [textDraft, setTextDraft] = useState<string | null>(null);
   const textId = useId();
 
+  /**
+   * Cursor: as fichas novas entram aqui. `null` = no fim (o normal). Tocar numa
+   * ficha põe o cursor logo depois dela, para corrigir o meio sem apagar tudo.
+   */
+  const [cursor, setCursor] = useState<number | null>(null);
+  const at = cursor === null ? tokens.length : Math.min(cursor, tokens.length);
+  const before = tokens.slice(0, at);
+
   const parsed = parseTokens(tokens);
   const status = statusOf(parsed, vars, expect);
 
-  const push = (t: Token) => setTokens((ts) => [...ts, t]);
-  const call = openCall(tokens);
+  /** Troca as fichas antes do cursor (as de depois ficam). */
+  const edit = (change: (b: Token[]) => Token[]) => {
+    const b = change(tokens.slice(0, at));
+    setTokens([...b, ...tokens.slice(at)]);
+    setCursor(cursor === null ? null : b.length);
+  };
+  const push = (t: Token) => edit((b) => [...b, t]);
+  const call = openCall(before);
   /** O valor atual da chamada aberta é um parâmetro vetor? (aí vai o vetor inteiro, sem posição) */
   const wantsWholeArray = (() => {
     if (!call) return false;
@@ -178,21 +192,21 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
     return !!fn?.params[call.arg]?.dims;
   })();
   const pushVar = (v: Variable) =>
-    setTokens((ts) => (v.dims && !wantsWholeArray ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
-  const pushCall = (fn: FunctionDef) => setTokens((ts) => [...ts, { kind: 'call', fnId: fn.id }, { kind: 'lparen' }]);
+    edit((ts) => (v.dims && !wantsWholeArray ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
+  const pushCall = (fn: FunctionDef) => edit((ts) => [...ts, { kind: 'call', fnId: fn.id }, { kind: 'lparen' }]);
   const [builtinHelp, setBuiltinHelp] = useState<string | null>(null);
   const pushBuiltin = (b: Builtin) => {
-    setTokens((ts) => [...ts, { kind: 'builtin', name: b.name }, { kind: 'lparen' }]);
+    edit((ts) => [...ts, { kind: 'builtin', name: b.name }, { kind: 'lparen' }]);
     setBuiltinHelp(b.help);
   };
   const closeBracket = () =>
-    setTokens((ts) => {
+    edit((ts) => {
       const next: Token[] = [...ts, { kind: 'rbracket' }];
       return needsSecondIndex(next, vars) ? [...next, { kind: 'lbracket' }] : next;
     });
-  const brackets = bracketState(tokens);
+  const brackets = bracketState(before);
   const digit = (d: string) =>
-    setTokens((ts) => {
+    edit((ts) => {
       const last = ts[ts.length - 1];
       if (last?.kind === 'number') {
         if (d === '.' && last.text.includes('.')) return ts;
@@ -201,7 +215,7 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
       return [...ts, { kind: 'number', text: d === '.' ? '0.' : d }];
     });
   const backspace = () =>
-    setTokens((ts) => {
+    edit((ts) => {
       const last = ts[ts.length - 1];
       if (!last) return ts;
       if (last.kind === 'number' && last.text.length > 1) return [...ts.slice(0, -1), { kind: 'number', text: last.text.slice(0, -1) }];
@@ -236,15 +250,38 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
       />
 
       <div className="expr">
-        <div className="expr__display" aria-label="Expressão montada" aria-live="polite">
-          {prefix && <span className="expr__prefix">{prefix}</span>}
-          {tokens.map((t, i) => (
-            <span key={i} className={`tok ${tokenClass(t)}`}>
-              {tokenLabel(t, vars)}
-            </span>
-          ))}
-          <span className="expr__cursor" aria-hidden="true" />
+        <div className="expr__top">
+          <div className="expr__display" aria-label="Expressão montada" aria-live="polite" onClick={(e) => e.target === e.currentTarget && setCursor(null)}>
+            {prefix && <span className="expr__prefix">{prefix}</span>}
+            {at === 0 && <span className="expr__cursor" aria-hidden="true" />}
+            {tokens.map((t, i) => (
+              <Fragment key={i}>
+                <button
+                  type="button"
+                  className={`tok ${tokenClass(t)}`}
+                  aria-label={`${tokenLabel(t, vars)}: toque para escrever logo depois desta ficha`}
+                  onClick={() => setCursor(i + 1 >= tokens.length ? null : i + 1)}
+                >
+                  {tokenLabel(t, vars)}
+                </button>
+                {at === i + 1 && <span className="expr__cursor" aria-hidden="true" />}
+              </Fragment>
+            ))}
+          </div>
+          {tokens.length > 0 && (
+            <button
+              type="button"
+              className="btn btn--small btn--soft expr__clear"
+              onClick={() => {
+                setTokens([]);
+                setCursor(null);
+              }}
+            >
+              Limpar
+            </button>
+          )}
         </div>
+        {cursor !== null && <p className="field__hint">O cursor está no meio: as fichas novas entram ali. Toque no fundo da expressão para voltar ao fim.</p>}
         <p className={`status status--${status.tone}`} role="status">
           {status.text}
         </p>
@@ -375,8 +412,8 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
               <button type="button" className="key key--bool" onClick={() => push({ kind: 'bool', value: false })}>
                 falso
               </button>
-              <button type="button" className="key key--alt" onClick={() => setTokens([])}>
-                Limpar
+              <button type="button" className="key key--done" onClick={() => parsed.ok && onDone(parsed.expr)} disabled={!parsed.ok}>
+                Pronto
               </button>
             </div>
           </>

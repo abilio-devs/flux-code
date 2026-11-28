@@ -124,7 +124,8 @@ export const BUILTINS: Record<BuiltinName, Builtin> = {
     help: 'arredondar(3.14159, 2) = 3.14',
     lib: MAT,
     portugol: (a) => `mat.arredondar(${a.join(', ')})`,
-    python: (a) => `round(${a.join(', ')})`,
+    // float(): com um inteiro, o round do Python devolveria inteiro (7 e não 7.0).
+    python: (a) => `round(float(${a[0]}), ${a[1]})`,
     cpp: (a) => `arredondar(${a.join(', ')})`,
     cppIncludes: ['cmath'],
     cppHelper: 'double arredondar(double x, int casas) {\n    double p = pow(10, casas);\n    return round(x * p) / p;\n}',
@@ -191,7 +192,7 @@ export const BUILTINS: Record<BuiltinName, Builtin> = {
     python: (a) => `${a[0]}.upper()`,
     cpp: (a) => `caixa_alta(${a[0]})`,
     cppIncludes: ['cctype'],
-    cppHelper: 'string caixa_alta(string s) {\n    for (char &c : s) c = toupper(c);\n    return s;\n}',
+    cppHelper: 'string caixa_alta(string s) {\n    for (char &c : s) c = toupper((unsigned char) c);\n    return s;\n}',
     run: ([s]) => cadeia(txt(s).toUpperCase()),
   },
   caixa_baixa: {
@@ -205,7 +206,7 @@ export const BUILTINS: Record<BuiltinName, Builtin> = {
     python: (a) => `${a[0]}.lower()`,
     cpp: (a) => `caixa_baixa(${a[0]})`,
     cppIncludes: ['cctype'],
-    cppHelper: 'string caixa_baixa(string s) {\n    for (char &c : s) c = tolower(c);\n    return s;\n}',
+    cppHelper: 'string caixa_baixa(string s) {\n    for (char &c : s) c = tolower((unsigned char) c);\n    return s;\n}',
     run: ([s]) => cadeia(txt(s).toLowerCase()),
   },
   extrair_subtexto: {

@@ -331,6 +331,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           program={program}
           editing={editingFn}
           usage={editingFn ? functionUsage(program, editingFn.id) : 0}
+          problems={editingFn ? issues.filter((i) => i.fnId === editingFn.id && !i.blockId).map((i) => i.message) : []}
           onSave={(name, returnType, params) => {
             if (editingFn) apply((p) => updateFunction(p, editingFn.id, { name, returnType, params }));
             else {

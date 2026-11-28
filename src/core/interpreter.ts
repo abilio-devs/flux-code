@@ -392,7 +392,8 @@ export class Execution {
   // ---- Console ----
 
   private write(text: string, kind: ConsoleSegment['kind']): void {
-    if (text === '') return;
+    // Entrada vazia (só Enter) fica registrada: o console sabe que a linha terminou com o que o aluno digitou.
+    if (text === '' && kind === 'out') return;
     const line = this.console[this.console.length - 1]!;
     const last = line[line.length - 1];
     if (last && last.kind === kind) last.text += text;
@@ -937,10 +938,11 @@ export class Execution {
       default:
         throw this.typeError(at);
     }
-    // "|| 0" troca -0 por 0 (ex.: -1 / 2), para não aparecer "-0" na tela.
+    // "|| 0" troca -0 por 0 no inteiro (ex.: -1 / 2): inteiro não tem "-0".
     if (ints) return intValue(this.checkInt(x, at) || 0);
     if (!Number.isFinite(x)) throw new RunError(at, `O resultado ficou grande demais${this.where(at)}.`);
-    return realValue(x || 0);
+    // Real guarda o -0.0, como o Python e o Java do Portugol Studio mostram.
+    return realValue(x);
   }
 
   private typeError(at: string): RunError {

@@ -181,7 +181,7 @@ describe('armadilhas entre as linguagens', () => {
 
   it('Leia de cadeia usa getline no C++', () => {
     const p = program([s], [{ kind: 'read', id: 'l', varId: 's' }]);
-    expect(body(generateCpp(p).lines)).toEqual(['getline(cin >> ws, s);']);
+    expect(body(generateCpp(p).lines)).toEqual(['getline(cin, s);']);
     expect(body(generatePython(p).lines)).toEqual(['s = input()']);
   });
 });

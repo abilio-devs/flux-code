@@ -11,8 +11,45 @@ export function formatNumber(value: number, real: boolean): string {
   return real && Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
 
+/**
+ * Real como o Python (e o Java do Portugol Studio) mostra: `7.0`, `2.5`,
+ * `2.43290200817664e+18` (a partir de 10^16), `1e-07` (abaixo de 0,0001), `-0.0`.
+ * O JavaScript só usaria notação científica a partir de 10^21.
+ */
+export function formatReal(v: number): string {
+  if (Number.isNaN(v)) return 'nan';
+  if (!Number.isFinite(v)) return v > 0 ? 'inf' : '-inf';
+  if (v === 0) return Object.is(v, -0) ? '-0.0' : '0.0';
+  const a = Math.abs(v);
+  if (a >= 1e16 || a < 1e-4) {
+    const [mantissa, exp] = v.toExponential().split('e') as [string, string];
+    const sign = exp.startsWith('-') ? '-' : '+';
+    return `${mantissa}e${sign}${exp.replace(/^[+-]/, '').padStart(2, '0')}`;
+  }
+  const s = String(v);
+  return s.includes('.') ? s : `${s}.0`;
+}
+
+/**
+ * Texto entre aspas para o código gerado. Quebra de linha e tabulação viram
+ * escapes (`\n`, `\t`) e outros caracteres de controle viram espaço: o texto
+ * nunca "vaza" para fora das aspas.
+ */
 export function quoteText(value: string): string {
-  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ');
+  return `"${escaped}"`;
+}
+
+/** Texto para o C++: além do `quoteText`, `?` vira `\?` (senão `??!` viraria `|` no C++11). */
+export function quoteTextCpp(value: string): string {
+  return quoteText(value).replace(/\?/g, '\\?');
 }
 
 /** Sinal de menos na frente; --x viraria outro operador, então vira -(-x). */

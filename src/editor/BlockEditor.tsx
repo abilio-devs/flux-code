@@ -40,7 +40,7 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   if: 'Se a condição for verdadeira, o programa segue pelo caminho Sim. Se não, pelo Não.',
   while: 'Os blocos de dentro repetem enquanto a condição for verdadeira.',
   for: 'A variável contadora começa no “De”, aumenta o “Passo” a cada volta e para depois do “Até”.',
-  write: 'Para mostrar uma frase, toque em “Texto” no teclado de fichas.',
+  write: 'Use “+ Texto” para uma frase e “+ Variável” para mostrar um valor. Contas vão em “+ Conta”.',
   dowhile: 'Os blocos de dentro rodam uma vez e repetem enquanto a condição for verdadeira.',
   switch: 'O programa segue pelo caso que tem o valor da variável. Se nenhum tiver, vai pelo “outro”. Cada caso termina sozinho.',
   break: 'Coloque dentro de um Enquanto, Para ou Faça-enquanto (normalmente dentro de um Se): o programa sai da repetição na hora.',
@@ -58,6 +58,9 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
   const [editing, setEditing] = useState<ExprTarget | null>(null);
   const [newVar, setNewVar] = useState<{ presetType?: DataType } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Escreva: atalho aberto ("+ Texto" com o campo, ou "+ Variável" com as fichas). */
+  const [quickAdd, setQuickAdd] = useState<{ kind: 'text'; text: string } | { kind: 'var' } | null>(null);
+  const quickTextId = useId();
   /** Escolha: em qual caso está sendo adicionado um valor. */
   const [addingValue, setAddingValue] = useState<number | null>(null);
   const commentId = useId();
@@ -273,9 +276,77 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
                   </button>
                 </div>
               ))}
-              <button type="button" className="btn btn--soft" onClick={() => setEditing({ field: 'part', index: draft.parts.length })}>
-                + Adicionar valor
-              </button>
+              {quickAdd?.kind === 'text' && (
+                <div className="quick-add">
+                  <label htmlFor={quickTextId} className="field__label">
+                    Texto que aparece na tela
+                  </label>
+                  <div className="quick-add__row">
+                    <input
+                      id={quickTextId}
+                      className="input"
+                      value={quickAdd.text}
+                      autoFocus
+                      placeholder="ex.: Soma: "
+                      onChange={(e) => setQuickAdd({ kind: 'text', text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          update({ parts: [...draft.parts, { kind: 'text', value: quickAdd.text }] });
+                          setQuickAdd(null);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={() => {
+                        update({ parts: [...draft.parts, { kind: 'text', value: quickAdd.text }] });
+                        setQuickAdd(null);
+                      }}
+                    >
+                      Pôr
+                    </button>
+                  </div>
+                </div>
+              )}
+              {quickAdd?.kind === 'var' && (
+                <div className="quick-add">
+                  <span className="field__label">Qual valor mostrar?</span>
+                  <div className="chips">
+                    {scopeVars
+                      .filter((v) => !v.dims)
+                      .map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className="chip chip--var"
+                          onClick={() => {
+                            update({ parts: [...draft.parts, { kind: 'var', varId: v.id }] });
+                            setQuickAdd(null);
+                          }}
+                        >
+                          <code>{v.name}</code>
+                          <span className="chip__type">{v.type}</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+              {/* Atalhos: frase e variável em 1 ou 2 toques; contas (e posições de vetor) no teclado de fichas. */}
+              <div className="quick-add__buttons">
+                <button type="button" className="btn btn--soft" onClick={() => setQuickAdd({ kind: 'text', text: '' })}>
+                  + Texto
+                </button>
+                {scopeVars.some((v) => !v.dims) && (
+                  <button type="button" className="btn btn--soft" onClick={() => setQuickAdd({ kind: 'var' })}>
+                    + Variável
+                  </button>
+                )}
+                <button type="button" className="btn btn--soft" onClick={() => setEditing({ field: 'part', index: draft.parts.length })}>
+                  + Conta
+                </button>
+              </div>
               <button
                 type="button"
                 role="switch"
@@ -514,6 +585,7 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
             </p>
           ))}
 
+          {mode.kind === 'edit' && onStartMove && <p className="field__hint">Dica: no fluxograma, segure um bloco para arrastar até outro “+”.</p>}
           {mode.kind === 'edit' && (
             <div className="block-actions">
               {confirmDelete ? (

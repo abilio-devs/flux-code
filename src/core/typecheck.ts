@@ -4,6 +4,7 @@
  */
 import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from './ast';
 import { BUILTINS } from './builtins';
+import { INT_MAX, INT_MIN } from './values';
 
 export type TypeResult = { ok: true; type: DataType } | { ok: false; message: string };
 
@@ -54,6 +55,8 @@ export function argIssue(fn: FunctionDef, index: number, arg: Expr, vars: VarLoo
 export function inferType(expr: Expr, vars: VarLookup): TypeResult {
   switch (expr.kind) {
     case 'int':
+      // O inteiro tem 32 bits (como no Portugol Studio, no C++ e no ESP-32).
+      if (expr.value > INT_MAX || expr.value < INT_MIN) return fail(`O número ${expr.value} não cabe num inteiro (vai até 2147483647). Para números grandes, use real: ${expr.value}.0`);
       return ok('inteiro');
     case 'real':
       return ok('real');

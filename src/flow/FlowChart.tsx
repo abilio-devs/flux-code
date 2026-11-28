@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { snapToGrid } from '../core/ast';
+import { MAIN, snapToGrid } from '../core/ast';
 import type { InsertAt } from '../core/edit';
 import { Shape } from './Shape';
 import { CARD_HEADER, type FlowLayout, type FlowNode, type Workspace, type WorkspaceCard } from './layout';
@@ -107,6 +107,15 @@ export function FlowChart(props: Props) {
   const live = useRef({ props, drag, cardDrag });
   live.current = { props, drag, cardDrag };
 
+  /** Rola até o cartão (atalhos no topo: navegar sem pinça). */
+  const goToCard = (card: WorkspaceCard) => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const s = scaleRef.current;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    vp.scrollTo({ left: Math.max(0, card.x * s + sideMargin(s) - 12), top: Math.max(0, card.y * s), behavior: reduce ? 'auto' : 'smooth' });
+  };
+
   // Quando o conteúdo é mais estreito que a tela, ele fica centralizado (margem dos lados).
   const sideMargin = (s: number) => {
     const vp = viewportRef.current;
@@ -149,6 +158,7 @@ export function FlowChart(props: Props) {
 
   // Quando o quadro muda de tamanho (ex.: o teclado do Leia abre), confere de novo se o bloco atual está à vista.
   const [viewportSize, setViewportSize] = useState(0);
+  const lastViewportSize = useRef(0);
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp || typeof ResizeObserver === 'undefined') return;
@@ -171,21 +181,26 @@ export function FlowChart(props: Props) {
     const s = scaleRef.current;
     const header = card.framed ? CARD_HEADER : 0;
     const left = (card.x + n.x) * s + sideMargin(s);
-    const top = (card.y + header + n.y) * s;
+    const top = (card.y + header + n.y) * s + (workspace.cards.length > 1 && !moving ? NAV_SPACE : 0);
     const w = n.w * s;
     const h = n.h * s;
     const pad = 16;
-    // A pílula do zoom fica no pé do quadro: ela não pode cobrir o bloco.
-    const usableH = Math.max(h, vp.clientHeight - 64);
+    // A pílula do zoom fica no pé do quadro e os atalhos dos cartões no topo: nenhum dos dois pode cobrir o bloco.
+    const navH = workspace.cards.length > 1 && !moving ? NAV_SPACE : 0;
+    const usableH = Math.max(h, vp.clientHeight - 64 - navH);
     let x = vp.scrollLeft;
     let y = vp.scrollTop;
-    if (top < y + pad || top + h > y + usableH - pad) y = top - (usableH - h) / 2;
+    if (top < y + navH + pad || top + h > y + navH + usableH - pad) y = top - navH - (usableH - h) / 2;
     if (left < x + pad || left + w > x + vp.clientWidth - pad) x = left - (vp.clientWidth - w) / 2;
     x = Math.max(0, x);
     y = Math.max(0, y);
     if (Math.abs(x - vp.scrollLeft) < 1 && Math.abs(y - vp.scrollTop) < 1) return;
+    // Quando o quadro acabou de mudar de tamanho (ex.: o teclado do Leia abriu), pula direto:
+    // a rolagem suave pode ser interrompida pela troca de layout e parar no meio.
+    const resized = lastViewportSize.current !== viewportSize;
+    lastViewportSize.current = viewportSize;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
+    vp.scrollTo({ left: x, top: y, behavior: reduce || resized ? 'auto' : 'smooth' });
     // sideMargin lê refs: não precisa estar nas dependências.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, workspace, viewportSize]);
@@ -459,8 +474,10 @@ export function FlowChart(props: Props) {
   const canvas: CSSProperties = { width: workspace.width, height: workspace.height, transform: `scale(${scale})` };
   const showInserts = drag !== null || !!onInsert;
 
+  // Atalhos dos cartões: some no modo mover (lá a faixa de cima explica o que fazer).
+  const showNav = workspace.cards.length > 1 && !moving;
   return (
-    <div className={`flow${moving ? ' flow--moving' : ''}${drag ? ' flow--dragging' : ''}`}>
+    <div className={`flow${moving ? ' flow--moving' : ''}${drag ? ' flow--dragging' : ''}${showNav ? ' flow--nav' : ''}`}>
       <div className="flow__viewport" ref={viewportRef}>
         <div className="flow__sizer" style={sizer} ref={sizerRef}>
           <div className="flow__canvas" style={canvas}>
@@ -529,7 +546,7 @@ export function FlowChart(props: Props) {
                           className={`flow__insert${drag?.target?.key === ins.key ? ' is-magnet' : ''}`}
                           // Compensa o zoom: o "+" continua com 44 px de toque mesmo com o desenho pequeno.
                           style={{ left: ins.x, top: ins.y, transform: insertScale === 1 ? undefined : `scale(${insertScale})` }}
-                          aria-label={moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}
+                          aria-label={`${moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}${ins.place ? `, ${ins.place}` : ''}`}
                           tabIndex={drag ? -1 : undefined}
                           onClick={() => onInsert?.(ins.at)}
                         >
@@ -557,6 +574,16 @@ export function FlowChart(props: Props) {
         <p className="flow__drag-hint" role="status">
           {drag.target ? 'Solte para encaixar aqui' : 'Leve até um “+” para encaixar (ou solte fora para cancelar)'}
         </p>
+      )}
+
+      {showNav && (
+        <nav className="flow__nav" aria-label="Ir para um cartão">
+          {workspace.cards.map((card) => (
+            <button key={card.key} type="button" className="flow__nav-btn" onClick={() => goToCard(card)}>
+              {cardShortName(card)}
+            </button>
+          ))}
+        </nav>
       )}
 
       <div className="flow__zoom" role="group" aria-label="Zoom do fluxograma">
@@ -624,3 +651,12 @@ function Node({ node: n, selected, error, active, lifted, actionLabel, draggable
     </button>
   );
 }
+
+/** Nome curto do cartão para os atalhos: "Principal" ou o nome da função. */
+function cardShortName(card: WorkspaceCard): string {
+  if (card.key === MAIN) return 'Principal';
+  return /(\w+)\(/.exec(card.title)?.[1] ?? card.title;
+}
+
+/** Espaço em cima do conteúdo para os atalhos dos cartões (igual ao `.flow--nav .flow__sizer` do CSS). */
+const NAV_SPACE = 56;

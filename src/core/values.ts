@@ -3,7 +3,7 @@
  * Semântica do Portugol Studio (ver CLAUDE.md §5).
  */
 import type { DataType } from './ast';
-import { formatNumber, quoteText } from './format';
+import { formatReal, quoteText } from './format';
 
 export type Value =
   | { type: 'inteiro'; v: number }
@@ -25,7 +25,7 @@ export function displayValue(val: Value): string {
     case 'inteiro':
       return String(val.v);
     case 'real':
-      return formatNumber(val.v, true);
+      return formatReal(val.v);
     case 'cadeia':
     case 'caracter':
       return val.v;

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Program } from '../core/ast';
-import { Execution } from '../core/interpreter';
+import { Execution, isArrayCell } from '../core/interpreter';
+import { literalValue } from '../core/values';
 import { validateProgram } from '../core/validate';
 import { FlowChart, type ActiveTone } from '../flow/FlowChart';
 import { layoutWorkspace } from '../flow/layout';
@@ -64,10 +65,20 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
     return () => clearTimeout(timer);
   }, [playing, exec, speed, version]);
 
-  // O Leia precisa do console aberto para o aluno ver a pergunta.
+  // O Leia precisa do console aberto para o aluno ver a pergunta. Depois do Leia,
+  // volta para a aba que o aluno tinha escolhido (ex.: o teste de mesa).
   const waiting = exec.status === 'input';
+  const viewBeforeInput = useRef<View | null>(null);
   useEffect(() => {
-    if (waiting) setView('console');
+    if (waiting) {
+      setView((v) => {
+        viewBeforeInput.current = v;
+        return 'console';
+      });
+    } else if (viewBeforeInput.current) {
+      setView(viewBeforeInput.current);
+      viewBeforeInput.current = null;
+    }
   }, [waiting]);
 
   const restart = () => {
@@ -172,6 +183,7 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
             Teste de mesa
           </button>
         </div>
+        {view === 'console' && <LastValues exec={exec} />}
         {view === 'console' ? <ConsoleView exec={exec} version={version} /> : <TraceTable exec={exec} version={version} />}
         {waiting && exec.input && view === 'console' && <InputPanel key={`${exec.stepCount}-${exec.input.blockId}`} request={exec.input} onSubmit={submit} />}
       </section>
@@ -227,5 +239,27 @@ function TopBar({ title, onOpenList }: { title: string; onOpenList(): void }) {
         <span>Executar o programa</span>
       </div>
     </header>
+  );
+}
+
+/**
+ * Faixa com o valor atual de cada variável (a última linha do teste de mesa),
+ * para ver "digitei 8" e "n1 = 8" juntos sem trocar de aba. A que acabou de mudar fica destacada.
+ */
+function LastValues({ exec }: { exec: Execution }) {
+  const row = exec.rows[exec.rows.length - 1];
+  if (!row) return null;
+  return (
+    <p className="run__values" aria-label="Valores das variáveis agora">
+      {row.values.map((val, i) => {
+        if (!val || isArrayCell(val)) return null;
+        const col = exec.columns[i]!;
+        return (
+          <span key={col.variable.id} className={i === row.changedIndex ? 'is-changed' : undefined}>
+            <code>{col.variable.name}</code> = {literalValue(val)}
+          </span>
+        );
+      })}
+    </p>
   );
 }

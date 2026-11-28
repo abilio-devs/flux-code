@@ -1,0 +1,96 @@
+/**
+ * Testes dos bugs do relatório de 2026-11-28 (docs/relatorios/bugs.md) que não
+ * cabem nos testes de equivalência (link, validação, avisos, edição).
+ */
+import { describe, expect, it } from 'vitest';
+import type { Program } from './ast';
+import { codeText, generateCpp, generatePython } from './codegen';
+import { functionUsage } from './edit';
+import { formatReal, quoteText, quoteTextCpp } from './format';
+import { unpackProgram } from './share';
+import { validateProgram } from './validate';
+
+describe('bug 8: inteiro maior que 32 bits digitado direto', () => {
+  it('é um problema no bloco, com a sugestão de usar real', () => {
+    const p: Program = {
+      version: 1,
+      name: 't',
+      variables: [{ id: 'x', name: 'x', type: 'inteiro' }],
+      body: [{ kind: 'assign', id: 'a', varId: 'x', value: { kind: 'int', value: 3000000000 } }],
+    };
+    const issues = validateProgram(p);
+    expect(issues.some((i) => i.blockId === 'a' && i.message.includes('não cabe num inteiro'))).toBe(true);
+  });
+});
+
+describe('bug 9: quebra de linha vinda de link', () => {
+  it('comentário com quebra de linha não vira código no Python', () => {
+    const p = unpackProgram([1, 'x', [], [['c', 'oi\nprint("INJETADO")']]]);
+    expect(p).not.toBeNull();
+    const py = codeText(generatePython(p!));
+    expect(py).not.toMatch(/^print\("INJETADO"\)/m);
+  });
+
+  it('texto com quebra de linha sai com \\n dentro das aspas', () => {
+    expect(quoteText('a\nb\tc')).toBe('"a\\nb\\tc"');
+  });
+});
+
+describe('bug 10 e 17: real mostrado como no Python', () => {
+  it.each([
+    [7, '7.0'],
+    [2.5, '2.5'],
+    [2432902008176640000, '2.43290200817664e+18'],
+    [1e-7, '1e-07'],
+    [0.0001, '0.0001'],
+    [-0, '-0.0'],
+    [1e16, '1e+16'],
+  ])('%s → %s', (v, text) => {
+    expect(formatReal(v)).toBe(text);
+  });
+});
+
+describe('bugs 13 e 14: avisos do C++', () => {
+  it('função de texto e Leia de real ganham aviso', () => {
+    const p: Program = {
+      version: 1,
+      name: 't',
+      variables: [{ id: 'r', name: 'r', type: 'real' }],
+      body: [
+        { kind: 'read', id: 'l', varId: 'r' },
+        { kind: 'write', id: 'w', parts: [{ kind: 'builtin', name: 'numero_caracteres', args: [{ kind: 'text', value: 'ação' }] }] },
+      ],
+    };
+    const notes = generateCpp(p).notes.join(' ');
+    expect(notes).toContain('conta bytes');
+    expect(notes).toContain('com ponto');
+  });
+});
+
+describe('bug 18: função recursiva pode ser apagada', () => {
+  it('as chamadas que a função faz a ela mesma não contam', () => {
+    const p: Program = {
+      version: 2,
+      name: 't',
+      variables: [],
+      body: [],
+      functions: [
+        {
+          id: 'fat',
+          name: 'fat',
+          returnType: 'inteiro',
+          params: [{ id: 'k', name: 'k', type: 'inteiro' }],
+          locals: [],
+          body: [{ kind: 'return', id: 'r', value: { kind: 'call', fnId: 'fat', args: [{ kind: 'var', varId: 'k' }] } }],
+        },
+      ],
+    };
+    expect(functionUsage(p, 'fat')).toBe(0);
+  });
+});
+
+describe('bug 19: trigrafos no C++', () => {
+  it('"??!" não vira "|"', () => {
+    expect(quoteTextCpp('certeza??!')).toBe('"certeza\\?\\?!"');
+  });
+});

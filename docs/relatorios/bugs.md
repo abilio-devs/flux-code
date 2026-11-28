@@ -11,6 +11,8 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 
 ## Bugs confirmados
 
+> **2026-11-28: os 19 bugs estão corrigidos.** Cada um ganhou um programa em `tests/programs.ts` (equivalência com Python e g++ reais) ou um teste em `src/core/bugs.test.ts`. No bug 13 (acento no C++), a correção é um aviso na tela Código: o `string` do C++ conta bytes de verdade.
+
 ### 1. Função pronta usada numa posição de vetor (ou no Leia) não gera `import`/`#include`/`inclua` — **alto** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/common.ts:99-127` (`exprsOf`) e `:149-177` (`usedBuiltins`).
@@ -87,7 +89,7 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
   - (b) app e C++ `* * *` (três vezes); Python `*` (uma vez).
 - **Correção:** no `collect`, descer em `index` (vigiar a variável do vetor e os índices), `builtin` e `call`. Se houver `call` (efeito ou recursão possíveis), forçar o `while`.
 
-### 6. Python: parâmetro `real` que recebe um inteiro continua inteiro (mostra `7` em vez de `7.0`) — **médio** [teste]
+### 6. Python: parâmetro `real` que recebe um inteiro continua inteiro (mostra `7` em vez de `7.0`) — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/python.ts:33` (chamada em expressão) e `:230-231` (bloco Chamar): os argumentos saem crus. O interpretador converte (`interpreter.ts:609`, `convertTo(p.type, ...)`).
 - **Descrição:** a mesma armadilha da §6 ("Real recebendo inteiro"), já tratada na Atribuição e no Retorne, mas não na passagem de parâmetro.
@@ -95,14 +97,14 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 - **Esperado:** `7.0`. **Obtido:** app `7.0`; Python `7`.
 - **Correção:** ao gerar a chamada, para cada parâmetro `real` cujo argumento é `inteiro`, emitir `7.0` (literal) ou `float(arg)`, como no `assign`.
 
-### 7. Python: constante `real` com valor que não é um literal inteiro direto fica inteira — **médio** [teste]
+### 7. Python: constante `real` com valor que não é um literal inteiro direto fica inteira — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/python.ts:260` (só trata `value.kind === 'int'`).
 - **Reproduzir:** constantes reais `K = -5` (o "menos" vira nó `unary`) e `K2 = 2 * 3`. Bloco: `escreva(K, " ", K2)`.
 - **Esperado:** `-5.0 6.0`. **Obtido:** app `-5.0 6.0`; Python `-5 6`.
 - **Correção:** usar a mesma regra do `assign`: se `typeOf(value) === 'inteiro'` e a constante é real, emitir `float(...)` (ou o literal com `.0`, inclusive debaixo de um `neg`).
 
-### 8. Literal inteiro acima de 2.147.483.647 é aceito sem erro (o limite de 32 bits é furado) — **médio** [teste]
+### 8. Literal inteiro acima de 2.147.483.647 é aceito sem erro (o limite de 32 bits é furado) — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/tokens.ts:69` e `:169-172` (o número não tem limite de tamanho), `src/core/interpreter.ts:821-822` (`intValue(expr.value)` sem `checkInt`) e `src/core/validate.ts` (não confere). O teclado de fichas (`ExpressionKeyboard.tsx:194-201`) não limita a quantidade de dígitos.
 - **Descrição:** a decisão "Inteiro tem 32 bits" vale para as contas, mas não para o número digitado.
@@ -114,7 +116,7 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
   - já `x = 3000000000 + 0` dá o erro de inteiro grande demais no app. É incoerente.
 - **Correção:** na validação (ou no `parsePrimary`), recusar um literal `int` maior que `INT_MAX` ("Esse número não cabe num inteiro: use real"). O link (`share.ts`, `ex` com número) precisa da mesma conferência.
 
-### 9. Comentário com quebra de linha vindo de link injeta código no Python e no C++ — **médio** [teste]
+### 9. Comentário com quebra de linha vindo de link injeta código no Python e no C++ — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:**
   - `src/core/share.ts:85` (o comentário aceita qualquer texto de até 500 letras, inclusive `\n`);
@@ -129,7 +131,7 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
   - nos geradores, escrever o comentário linha por linha (cada uma com `#` ou `//`);
   - no `quoteText`, escapar `\n`, `\r`, `\t`.
 
-### 10. Formato de número real diferente do Python em números grandes e pequenos — **médio** [teste]
+### 10. Formato de número real diferente do Python em números grandes e pequenos — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/format.ts:10-12` (`formatNumber`: `toFixed(1)` / `String(v)` do JavaScript).
 - **Descrição:** o JavaScript só usa notação científica a partir de 1e21, e o Python já usa a partir de 1e16. Nos pequenos, o JS escreve `1e-7` e o Python `1e-07`. O caso típico é a própria mensagem do app: "O inteiro vai só até 2.147.483.647. Para números maiores, use real". O aluno troca para real o fatorial e vê no app um número diferente do Python.
@@ -137,7 +139,7 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 - **Esperado:** igual ao Python. **Obtido:** app `2432902008176640000.0` e `1e-7`; Python `2.43290200817664e+18` e `1e-07`.
 - **Correção:** escolher uma regra (a do Python é a referência mais próxima do aluno): exponencial quando `|v| >= 1e16` ou `< 1e-4`, com expoente de dois dígitos. Outra saída é avisar na tela Código, como já se faz para o C++.
 
-### 11. C++: Leia de cadeia com `getline(cin >> ws, ...)` engole linha vazia e espaços do começo — **médio** [teste]
+### 11. C++: Leia de cadeia com `getline(cin >> ws, ...)` engole linha vazia e espaços do começo — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/cpp.ts:112`.
 - **Descrição:** o `ws` pula todos os espaços e **linhas vazias** antes de ler. O app (e o Python) aceitam texto vazio e mantêm os espaços do começo.
@@ -145,7 +147,7 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 - **Esperado:** `[|  Ana]`. **Obtido:** app e Python `[|  Ana]`; C++ `[Ana|]` (o primeiro Leia "comeu" a segunda linha e o segundo ficou vazio).
 - **Correção:** emitir `getline(cin, nome)`, e fazer um `cin.ignore(numeric_limits<streamsize>::max(), '\n')` depois de cada `cin >>` de número, caracter ou logico. A outra saída é aceitar a diferença e avisar na tela Código.
 
-### 12. C++: `escreva` com chamadas de função que escrevem sai em outra ordem — **médio** [teste]
+### 12. C++: `escreva` com chamadas de função que escrevem sai em outra ordem — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/cpp.ts:117-121` (todas as partes num único `cout << f(1) << " " << f(2)`).
 - **Descrição:** no app (e no Python) as partes são calculadas antes e escritas depois. No C++11 a ordem de cálculo dos operandos de `<<` não é definida, e o g++ 6.3 calculou `f(2)` antes de `f(1)`. No C++17 o resultado seria intercalado (`<1>` `1 <2>` `2`), também diferente. O mesmo vale para `x = f(1) + f(2)` com funções que escrevem.
@@ -153,14 +155,14 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 - **Esperado:** `<1>` `<2>` `1 2`. **Obtido:** app e Python `<1>\n<2>\n1 2`; C++ `<2>\n<1>\n1 2`.
 - **Correção:** quando uma parte do Escreva (ou uma conta) tem `call`, o gerador C++ guarda cada chamada numa variável temporária, na ordem, antes do `cout`. Outra saída é avisar na tela Código.
 
-### 13. C++: funções de texto contam bytes, e não letras, com acento — **médio** [teste]
+### 13. C++: funções de texto contam bytes, e não letras, com acento — **médio** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/builtins.ts:180` (`numero_caracteres` → `.length()`), `:192` e `:206` (`toupper`/`tolower` byte a byte) e `:224` (`substr`). O aviso de acento do C++ (`cpp.ts`, `usesAccentedChar`) só olha o tipo caracter.
 - **Reproduzir:** `escreva(numero_caracteres("ação"))`, `escreva(caixa_alta("ação"))`, `escreva(extrair_subtexto("ação", 0, 2))`.
 - **Esperado:** `4`, `AÇÃO`, `aç`. **Obtido:** app e Python certos; C++ `6`, `AçãO` e `a` seguido de um byte quebrado. A tela Código não mostra nenhum aviso. Ainda há um detalhe: `toupper` com `char` negativo (byte UTF-8) é comportamento indefinido.
 - **Correção:** quando uma função de texto é usada, mostrar um aviso no C++ ("o string do C++ conta bytes: letras com acento ocupam 2"), e no helper usar `toupper((unsigned char)c)`.
 
-### 14. C++: nenhum aviso de que o real precisa de ponto, e não vírgula — **baixo** [teste]
+### 14. C++: nenhum aviso de que o real precisa de ponto, e não vírgula — **baixo** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/codegen/cpp.ts`, na lista de `notes`. O Python tem o aviso (`python.ts:287`), o C++ não.
 - **Reproduzir:** `leia(x)`, `leia(y)` (reais) e `escreva(x + y)`, com as entradas `7,5` e `1`.
@@ -174,28 +176,28 @@ Programa mínimo: a notação é a do fluxograma (`x = ...`, `escreva(...)`, `pa
 - **Esperado:** o aviso do `//` com negativos na aba Python. **Obtido:** `notes: []`, e os resultados divergem (app `3.0`, Python `4.0`).
 - **Correção:** percorrer todas as subexpressões (`call`, `builtin`, `index`) com um visitante único.
 
-### 16. Python: `arredondar` de um inteiro devolve inteiro — **baixo** [teste]
+### 16. Python: `arredondar` de um inteiro devolve inteiro — **baixo** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/builtins.ts:127` (`round(x, casas)`: com `x` int, o `round` do Python devolve **int**).
 - **Reproduzir:** `n = 7` (inteiro). Bloco: `escreva(arredondar(n, 0))`.
 - **Esperado:** `7.0`. **Obtido:** app `7.0`; Python `7`.
 - **Correção:** emitir `round(float(x), casas)`, ou converter o argumento quando ele é inteiro, como no bug 6.
 
-### 17. Menos zero: o app mostra `0.0`, o Python mostra `-0.0` — **baixo** [teste]
+### 17. Menos zero: o app mostra `0.0`, o Python mostra `-0.0` — **baixo** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/interpreter.ts:888` (`realValue(-val.v)` sem o `|| 0` que o `applyBinary` usa). Também `0.0 * -1`, que o app transforma em `0.0` e o Python mostra `-0.0`.
 - **Reproduzir:** `a = 0.0`, `b = -a`, `escreva(b)`.
 - **Obtido:** app `0.0`; Python `-0.0`.
 - **Correção:** decidir uma regra (o Portugol Studio/Java mostra `-0.0`). Manter o `-0` também no interpretador (e mostrar `-0.0`) deixa o app igual ao Python e ao Java. O C++ mostra `-0`.
 
-### 18. Função recursiva não pode ser apagada — **baixo** [teste]
+### 18. Função recursiva não pode ser apagada — **baixo** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/edit.ts:288-305` (`functionUsage` conta também as chamadas que a função faz a si mesma).
 - **Reproduzir:** função `fat(k)` com `retorne fat(k)` e nenhuma chamada no principal. Abra a função.
 - **Esperado:** botão "Apagar função". **Obtido:** "fat é chamada em 1 lugar. Para apagar, tire as chamadas primeiro". O aluno precisa desmontar a recursão para conseguir apagar.
 - **Correção:** não contar as chamadas que estão no corpo da própria função (`programBodies` com `owner !== fnId`).
 
-### 19. C++: `??!` e outros trigrafos num texto viram outro símbolo — **baixo** [teste]
+### 19. C++: `??!` e outros trigrafos num texto viram outro símbolo — **baixo** [teste] — ✅ corrigido em 2026-11-28
 
 - **Onde:** `src/core/format.ts:14` (`quoteText`), usado em `cpp.ts`.
 - **Descrição:** com `-std=c++11` (o modo dos testes de equivalência), o g++ troca `??!` por `|`, `??=` por `#` etc. No modo `gnu++11` (o do Arduino) isso não acontece.

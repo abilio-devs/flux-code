@@ -8,7 +8,7 @@
  */
 import { MAIN, scopeVariables, snapToGrid, type CardPos, type FunctionDef, type DoWhileStmt, type Expr, type ForStmt, type IfStmt, type Program, type Statement, type SwitchStmt, type WhileStmt } from '../core/ast';
 import type { InsertAt, ListRef } from '../core/edit';
-import { formatExpr } from '../core/format';
+import { blockLabel, formatExpr } from '../core/format';
 import { varLookup, type VarLookup } from '../core/typecheck';
 
 export type ShapeKind = 'terminal' | 'io' | 'process' | 'decision' | 'loop' | 'stop' | 'note';
@@ -53,6 +53,8 @@ export interface FlowInsert {
   x: number;
   y: number;
   at: InsertAt;
+  /** Onde fica, para o leitor de tela: "antes de ‘Leia n1’", "depois de ‘…’". */
+  place?: string;
 }
 
 export interface FlowLayout {
@@ -118,23 +120,23 @@ export function nodeText(stmt: Statement, vars: VarLookup): NodeText {
     case 'if':
       return { shape: 'decision', title: '', code: fx(stmt.cond), sub: '' };
     case 'while':
-      return { shape: 'loop', title: 'enquanto', code: fx(stmt.cond), sub: '' };
+      return { shape: 'loop', title: 'Enquanto', code: fx(stmt.cond), sub: '' };
     case 'for': {
       const step = stmt.step !== 1 ? ` passo ${stmt.step}` : '';
-      return { shape: 'loop', title: 'para', code: `${name(stmt.varId)} de ${fx(stmt.from)} até ${fx(stmt.to)}${step}`, sub: '' };
+      return { shape: 'loop', title: 'Para', code: `${name(stmt.varId)} de ${fx(stmt.from)} até ${fx(stmt.to)}${step}`, sub: '' };
     }
     case 'dowhile':
-      return { shape: 'loop', title: 'enquanto', code: fx(stmt.cond), sub: 'faça… (repete)' };
+      return { shape: 'loop', title: 'Enquanto', code: fx(stmt.cond), sub: 'faça… (repete)' };
     case 'switch':
-      return { shape: 'decision', title: 'escolha', code: name(stmt.varId), sub: '' };
+      return { shape: 'decision', title: 'Escolha', code: name(stmt.varId), sub: '' };
     case 'break':
       return { shape: 'stop', title: 'Pare', code: '', sub: 'sai da repetição' };
     case 'comment':
       return { shape: 'note', title: '', code: '', sub: stmt.text };
     case 'call':
-      return { shape: 'process', title: 'chama', code: `${vars.fns?.get(stmt.fnId)?.name ?? '???'}(${stmt.args.map(fx).join(', ')})`, sub: '' };
+      return { shape: 'process', title: 'Chamar', code: `${vars.fns?.get(stmt.fnId)?.name ?? '???'}(${stmt.args.map(fx).join(', ')})`, sub: '' };
     case 'return':
-      return { shape: 'terminal', title: 'retorne', code: stmt.value ? fx(stmt.value) : '', sub: '' };
+      return { shape: 'terminal', title: 'Retorne', code: stmt.value ? fx(stmt.value) : '', sub: '' };
   }
 }
 
@@ -198,7 +200,9 @@ function layoutSequence(list: Statement[], ref: ListRef, ctx: Ctx, arrowLast: bo
   for (let i = 0; i <= items.length; i++) {
     const next = items[i];
     box.edges.push({ points: [[left, y], [left, y + SIZE.conn]], arrow: next !== undefined || arrowLast });
-    box.inserts.push({ key: insertKey(ref, i), x: left, y: y + SIZE.conn / 2, at: { ...ref, index: i } });
+    const prev = list[i - 1];
+    const where = list[i] ? `antes de “${blockLabel(list[i]!, ctx.vars, 28)}”` : prev ? `depois de “${blockLabel(prev, ctx.vars, 28)}”` : undefined;
+    box.inserts.push({ key: insertKey(ref, i), x: left, y: y + SIZE.conn / 2, at: { ...ref, index: i }, ...(where ? { place: where } : {}) });
     y += SIZE.conn;
     if (next) {
       place(box, next, left - next.cx, y);
@@ -487,17 +491,18 @@ export interface CardSource {
 }
 
 /**
- * Posiciona os cartões. Quem não tem posição salva vai para a direita do
- * anterior, alinhado na grade. Sobra espaço à direita e embaixo para arrastar.
+ * Posiciona os cartões. Quem não tem posição salva vai para baixo do anterior
+ * (no celular em pé, lado a lado jogaria as funções para fora da tela), alinhado
+ * na grade. Sobra espaço à direita e embaixo para arrastar.
  */
 export function arrangeCards(sources: CardSource[], saved: Record<string, CardPos> = {}): Workspace {
   const framed = sources.length > 1;
   const header = framed ? CARD_HEADER : 0;
-  let nextX = 0;
+  let nextY = 0;
   const cards = sources.map((s): WorkspaceCard => {
-    const pos = saved[s.key] ?? { x: nextX, y: 0 };
+    const pos = saved[s.key] ?? { x: 0, y: nextY };
     const card = { key: s.key, title: s.title, x: snapToGrid(pos.x), y: snapToGrid(pos.y), w: s.layout.width, h: s.layout.height + header, layout: s.layout, framed };
-    nextX = snapToGrid(Math.max(nextX, card.x + card.w + CARD_GAP));
+    nextY = snapToGrid(Math.max(nextY, card.y + card.h + CARD_GAP));
     return card;
   });
   const room = framed ? 320 : 0;

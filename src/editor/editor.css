@@ -612,3 +612,67 @@
   pointer-events: none;
   z-index: 2;
 }
+
+/* Teclado de fichas: tocar numa ficha põe o cursor depois dela. */
+button.tok {
+  cursor: pointer;
+  font-weight: inherit;
+}
+
+.expr__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.expr__top .expr__display {
+  flex: 1;
+  min-width: 0;
+}
+
+.expr__clear {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* Pronto no pé do teclado, onde o polegar alcança. */
+.key--done {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  white-space: nowrap;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.key--done:disabled {
+  background: #c9d3ee;
+  color: #fff;
+  cursor: default;
+}
+
+/* Escreva: atalhos "+ Texto", "+ Variável" e "+ Conta". */
+.quick-add__buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+}
+
+.quick-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--neutral-bg);
+}
+
+.quick-add__row {
+  display: flex;
+  gap: 8px;
+}
+
+.quick-add__row .input {
+  flex: 1;
+  min-width: 0;
+}

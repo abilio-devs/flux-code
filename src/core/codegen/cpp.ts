@@ -7,7 +7,7 @@
  * - cadeia é lida com `getline` (para aceitar espaços).
  */
 import { allVariables, someExpr, type DataType, type Expr, type FunctionDef, type Program, type Statement, type Variable } from '../ast';
-import { formatNumber, negate, quoteText } from '../format';
+import { formatNumber, negate, quoteTextCpp } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { BUILTINS } from '../builtins';
 import { Writer, allStatements, argNeedsParens, concatParts, usedBuiltins, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
@@ -39,7 +39,7 @@ class CppExprs {
       case 'real':
         return formatNumber(e.value, true);
       case 'text':
-        return quoteText(e.value);
+        return quoteTextCpp(e.value);
       case 'char':
         return charLiteral(e.value);
       case 'bool':
@@ -102,20 +102,34 @@ export function generateCpp(program: Program): GeneratedCode {
   const cx = new CppExprs(vars);
   const out = new Writer();
   const name = (id: string) => vars.get(id)?.name ?? '???';
+  // Quem lê texto com getline precisa descartar o "Enter" que o cin >> deixa para trás.
+  // (O getline(cin >> ws, ...) pularia também linhas vazias e espaços do começo.)
+  const readsText = readsType(program, vars, 'cadeia');
+  const skipLine = readsText ? ' cin.ignore(numeric_limits<streamsize>::max(), \'\\n\');' : '';
+  /** Contador das variáveis temporárias do Escreva com chamadas de função. */
+  let temps = 0;
 
   const statement = (s: Statement): void => {
     switch (s.kind) {
       case 'read': {
         const v = vars.get(s.varId);
         const n = `${name(s.varId)}${(s.indices ?? []).map((i) => `[${cx.expr(i)}]`).join('')}`;
-        if (s.prompt) out.line(`cout << ${quoteText(s.prompt)};`, s.id);
-        if (v?.type === 'cadeia') out.line(`getline(cin >> ws, ${n});`, s.id);
-        else if (v?.type === 'logico') out.line(`{ string _resposta; cin >> _resposta; ${n} = _resposta == "verdadeiro"; }`, s.id);
-        else out.line(`cin >> ${n};`, s.id);
+        if (s.prompt) out.line(`cout << ${quoteTextCpp(s.prompt)};`, s.id);
+        if (v?.type === 'cadeia') out.line(`getline(cin, ${n});`, s.id);
+        else if (v?.type === 'logico') out.line(`{ string _resposta; cin >> _resposta; ${n} = _resposta == "verdadeiro";${skipLine} }`, s.id);
+        else out.line(`cin >> ${n};${skipLine}`, s.id);
         break;
       }
       case 'write': {
-        const items = s.parts.flatMap((p) => concatParts(p, vars)).map((p) => cx.coutItem(p));
+        const parts = s.parts.flatMap((p) => concatParts(p, vars));
+        // Uma função chamada no meio do cout pode escrever na tela, e o C++ não garante a ordem
+        // das contas dentro do cout. O app calcula tudo antes e escreve depois: o C++ faz igual.
+        const items = parts.map((p) => {
+          if (!someExpr(p, (x) => x.kind === 'call')) return cx.coutItem(p);
+          const tmp = `_v${++temps}`;
+          out.line(`auto ${tmp} = ${cx.expr(p)};`, s.id);
+          return typeOf(p, vars) === 'logico' ? `(${tmp} ? "verdadeiro" : "falso")` : tmp;
+        });
         if (!s.sameLine) items.push('endl');
         out.line(`cout << ${items.join(' << ')};`, s.id);
         break;
@@ -193,7 +207,7 @@ export function generateCpp(program: Program): GeneratedCode {
   const functions = program.functions ?? [];
 
   const used = [...usedBuiltins(program)];
-  const includes = [...new Set(used.flatMap((n) => BUILTINS[n].cppIncludes ?? []))].sort();
+  const includes = [...new Set([...used.flatMap((n) => BUILTINS[n].cppIncludes ?? []), ...(readsText && (readsAnyNonText(program, vars)) ? ['limits'] : [])])].sort();
   out.line('#include <iostream>', null, true);
   out.line('#include <string>', null, true);
   for (const inc of includes) out.line(`#include <${inc}>`, null, true);
@@ -241,7 +255,18 @@ export function generateCpp(program: Program): GeneratedCode {
   if (usesAccentedChar(program) || readsType(program, vars, 'caracter')) {
     notes.push('O char do C++ guarda só uma letra sem acento: ç, á, ã... não cabem nele. Use letras sem acento (ou cadeia).');
   }
+  if (used.some((n) => TEXT_BUILTINS.includes(n))) {
+    notes.push('O string do C++ conta bytes, e não letras: ç, ã, é... ocupam 2. Com acento, numero_caracteres, caixa_alta e extrair_subtexto dão outro resultado no C++.');
+  }
+  if (readsType(program, vars, 'real')) notes.push('No C++, digite números reais com ponto (7.5). Com vírgula, o cin para de ler no meio.');
   return { language: 'cpp', lines: out.lines, notes };
+}
+
+const TEXT_BUILTINS: readonly string[] = ['numero_caracteres', 'caixa_alta', 'caixa_baixa', 'extrair_subtexto'];
+
+/** Algum Leia de número, caracter ou logico (lidos com cin >>)? */
+function readsAnyNonText(program: Program, vars: VarLookup): boolean {
+  return (['inteiro', 'real', 'caracter', 'logico'] as const).some((t) => readsType(program, vars, t));
 }
 
 /** Algum caractere com acento (fora do ASCII) num valor do tipo caracter? */

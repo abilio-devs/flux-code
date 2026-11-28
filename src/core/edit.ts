@@ -309,7 +309,9 @@ export function functionUsage(program: Program, fnId: string): number {
   const visit = (e: Expr) => forEachExpr(e, (x) => {
     if (x.kind === 'call' && x.fnId === fnId) count++;
   });
-  for (const { body } of programBodies(program)) {
+  // As chamadas que a função faz a ela mesma (recursão) não contam: senão nunca daria para apagá-la.
+  for (const { owner, body } of programBodies(program)) {
+    if (owner === fnId) continue;
     for (const s of walkStatements(body)) {
       if (s.kind === 'call' && s.fnId === fnId) count++;
       statementExprs(s).forEach(visit);

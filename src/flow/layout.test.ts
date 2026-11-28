@@ -102,7 +102,7 @@ describe('layoutProgram', () => {
     const l = layoutProgram(p);
     expectNoOverlaps(l);
     expectInside(l);
-    expect(node(l, 'para')).toMatchObject({ shape: 'loop', title: 'para', code: 'i de 1 até 10' });
+    expect(node(l, 'para')).toMatchObject({ shape: 'loop', title: 'Para', code: 'i de 1 até 10' });
     expect(node(l, 'a').y).toBeGreaterThan(node(l, 'para').y);
   });
 
@@ -126,7 +126,7 @@ describe('área de trabalho (cartões)', () => {
     expect(ws).toMatchObject({ width: 300, height: 500 });
   });
 
-  it('vários cartões: lado a lado, na grade, e posição salva gruda na grade', () => {
+  it('vários cartões: um embaixo do outro, na grade, e posição salva gruda na grade', () => {
     const ws = arrangeCards(
       [
         { key: 'main', title: 'Principal', layout: fake(300, 500) },
@@ -137,7 +137,7 @@ describe('área de trabalho (cartões)', () => {
     );
     expect(ws.cards.map((c) => [c.key, c.x, c.y, c.framed])).toEqual([
       ['main', 0, 0, true],
-      ['f1', 360, 0, true],
+      ['f1', 0, 600, true],
       ['f2', 96, 600, true],
     ]);
     expect(ws.cards[0]!.h).toBe(500 + CARD_HEADER);

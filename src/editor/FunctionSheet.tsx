@@ -13,13 +13,15 @@ interface Props {
   onSave(name: string, returnType: DataType | null, params: Variable[]): void;
   onDelete?(): void;
   onClose(): void;
+  /** Problemas da função que a validação achou (ex.: falta o Retorne). */
+  problems?: string[];
 }
 
 /**
  * Criar ou editar função: nome, o que ela devolve e os parâmetros (nome, tipo,
  * vetor). Os blocos ficam no cartão da função, na área de trabalho.
  */
-export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClose }: Props) {
+export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClose, problems = [] }: Props) {
   const [name, setName] = useState(editing?.name ?? '');
   const [returnType, setReturnType] = useState<DataType | null>(editing ? editing.returnType : 'inteiro');
   const [initialParams] = useState<Variable[]>(() => editing?.params ?? []);
@@ -51,6 +53,11 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
     >
       <PanelHeader title={editing ? 'Editar função' : 'Nova função'} onClose={onClose} onDone={save} doneDisabled={blocked} />
       <div className="panel__body">
+        {problems.map((msg) => (
+          <p key={msg} className="status status--err" role="alert">
+            {msg}
+          </p>
+        ))}
         <div className="field">
           <label className="field__label" htmlFor={nameId}>
             Nome da função
@@ -137,7 +144,7 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
           <button type="button" className="btn btn--soft" onClick={() => setParams((ps) => [...ps, { id: newId(), name: '', type: 'inteiro' }])}>
             + Parâmetro
           </button>
-          <p className="field__hint">“[ ]” = recebe um vetor inteiro (ele vai por referência: a função pode mudar o vetor de quem chamou).</p>
+          <p className="field__hint">“[ ]” = recebe um vetor inteiro. A função mexe no mesmo vetor de quem chamou, e não numa cópia.</p>
         </fieldset>
 
         {editing && onDelete && (

@@ -138,7 +138,9 @@
 ## Correções dos relatórios (2026-11-28)
 Relatórios em `docs/relatorios/bugs.md` (19 bugs) e `docs/relatorios/ux.md` (20 problemas, 12 quick wins).
 - [x] Bugs altos 1 a 5: percorredor único de expressões (`subExprs`/`someExpr`/`forEachExpr` no `ast.ts`), bibliotecas das constantes, Para → `while` no Python com vetor/chamada, função usada dentro de função pronta não pode ser apagada, parâmetro usado não pode sair, link/backup com referência apagada abre assim mesmo
-- [ ] Bugs médios (6 a 13) e baixos (14 a 19)
+- [x] Bugs médios (6 a 13) e baixos (14 a 19): Python com real nos parâmetros, constantes e `arredondar`; inteiro acima de 32 bits recusado; texto de link sem quebra de linha; real mostrado como no Python (`2.43290200817664e+18`, `1e-07`, `-0.0`); C++ com `getline(cin, ...)`, Escreva com chamadas calculado antes do `cout`, `\?` contra trigrafos e avisos de acento e de vírgula; função recursiva pode ser apagada
+- [x] UX média e baixa (P5 a P20): atalhos do Escreva, cursor no teclado de fichas, Pronto no pé do teclado, faixa de valores no Executar, cartões empilhados com atalhos, problemas da função no painel, rótulos com maiúscula, "+" descrito para leitor de tela
+- [ ] UX que ficou para depois: Pronto repetido no rodapé dos painéis e Apagar menor (P9b), dica de arrastar que aparece uma vez (P10), tema escuro (P20)
 - [x] Quick wins de UX (11 de 12; o cabeçalho "funcao ..." do cartão continua em Portugol, de propósito)
 - [x] Problemas de UX de severidade alta (P1 a P4): painel mexido não fecha ao tocar fora, controles do Executar fixos no pé da tela, rolagem que desvia do zoom e refaz ao mudar o tamanho, "+" com 44 px em qualquer zoom
 

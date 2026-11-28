@@ -5,6 +5,7 @@
  * (`blockId`). É isso que permite o destaque bloco ↔ linha na tela Código.
  */
 import { programBodies, walkStatements, type BinaryOp, type DataType, type Expr, type Program, type Statement } from '../ast';
+import type { BuiltinName } from '../builtins';
 import { inferType, type VarLookup } from '../typecheck';
 
 export type CodeLanguage = 'portugol' | 'python' | 'cpp';
@@ -143,3 +144,39 @@ export function readsType(program: Program, vars: VarLookup, type: DataType): bo
 export function* allStatements(program: Program): Generator<Statement> {
   for (const { body } of programBodies(program)) yield* walkStatements(body);
 }
+
+/** Funções prontas usadas no programa (para as bibliotecas, imports e #includes). */
+export function usedBuiltins(program: Program): Set<BuiltinName> {
+  const used = new Set<BuiltinName>();
+  const visit = (e: Expr): void => {
+    switch (e.kind) {
+      case 'builtin':
+        used.add(e.name);
+        e.args.forEach(visit);
+        break;
+      case 'call':
+        e.args.forEach(visit);
+        break;
+      case 'binary':
+        visit(e.left);
+        visit(e.right);
+        break;
+      case 'unary':
+        visit(e.operand);
+        break;
+      case 'group':
+        visit(e.inner);
+        break;
+      case 'index':
+        e.indices.forEach(visit);
+        break;
+      default:
+        break;
+    }
+  };
+  for (const s of allStatements(program)) exprsOf(s).forEach(visit);
+  return used;
+}
+
+/** Argumento de função pronta: conta solta vai entre parênteses (ex.: `(a + b).upper()`). */
+export const argNeedsParens = (e: Expr) => e.kind === 'binary' || e.kind === 'unary';

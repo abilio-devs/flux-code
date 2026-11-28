@@ -8,6 +8,7 @@
  * então o gerador precisa pôr parênteses (ex.: `nao a == b` → `(not a) == b`).
  */
 import type { BinaryOp, Expr } from './ast';
+import type { BuiltinName } from './builtins';
 import { formatNumber } from './format';
 
 export type Token =
@@ -26,6 +27,8 @@ export type Token =
   | { kind: 'rbracket' }
   /** Chamada de função: `media` `(` `a` `,` `b` `)`. */
   | { kind: 'call'; fnId: string }
+  /** Função pronta: `potencia` `(` `2` `,` `3` `)`. */
+  | { kind: 'builtin'; name: BuiltinName }
   | { kind: 'comma' };
 
 export type ParseResult = { ok: true; expr: Expr } | { ok: false; message: string; empty?: boolean };
@@ -114,6 +117,24 @@ class Parser {
     return this.parsePrimary();
   }
 
+  /** `( a , b )` depois do nome de uma função. */
+  private parseArgs(): Expr[] {
+    if (this.take()?.kind !== 'lparen') throw new ParseError('Depois do nome da função vem o “(”.');
+    const args: Expr[] = [];
+    if (this.peek()?.kind === 'rparen') {
+      this.take();
+      return args;
+    }
+    for (;;) {
+      if (this.peek()?.kind === 'comma' || this.peek()?.kind === 'rparen') throw new ParseError('Falta um valor entre as vírgulas da função.');
+      args.push(this.parseLevel(0));
+      const sep = this.take();
+      if (!sep) throw new ParseError('Falta fechar o parêntese da função.');
+      if (sep.kind === 'rparen') return args;
+      if (sep.kind !== 'comma') throw new ParseError('Falta uma vírgula ou um operador entre os valores.');
+    }
+  }
+
   private parsePrimary(): Expr {
     const prev = this.tokens[this.pos - 1];
     const t = this.take();
@@ -134,21 +155,10 @@ class Parser {
         }
         return indices.length > 0 ? { kind: 'index', varId: t.varId, indices } : { kind: 'var', varId: t.varId };
       }
-      case 'call': {
-        if (this.take()?.kind !== 'lparen') throw new ParseError('Depois do nome da função vem o “(”.');
-        const args: Expr[] = [];
-        if (this.peek()?.kind === 'rparen') {
-          this.take();
-          return { kind: 'call', fnId: t.fnId, args };
-        }
-        for (;;) {
-          if (this.peek()?.kind === 'comma' || this.peek()?.kind === 'rparen') throw new ParseError('Falta um valor entre as vírgulas da função.');
-          args.push(this.parseLevel(0));
-          const sep = this.take();
-          if (!sep) throw new ParseError('Falta fechar o parêntese da função.');
-          if (sep.kind === 'rparen') return { kind: 'call', fnId: t.fnId, args };
-          if (sep.kind !== 'comma') throw new ParseError('Falta uma vírgula ou um operador entre os valores.');
-        }
+      case 'call':
+      case 'builtin': {
+        const args = this.parseArgs();
+        return t.kind === 'call' ? { kind: 'call', fnId: t.fnId, args } : { kind: 'builtin', name: t.name, args };
       }
       case 'comma':
         throw new ParseError('A vírgula só separa os valores dentro dos parênteses de uma função.');
@@ -225,8 +235,9 @@ export function exprToTokens(expr: Expr, out: Token[] = []): Token[] {
     case 'var':
       out.push({ kind: 'var', varId: expr.varId });
       break;
+    case 'builtin':
     case 'call':
-      out.push({ kind: 'call', fnId: expr.fnId }, { kind: 'lparen' });
+      out.push(expr.kind === 'call' ? { kind: 'call', fnId: expr.fnId } : { kind: 'builtin', name: expr.name }, { kind: 'lparen' });
       expr.args.forEach((a, i) => {
         if (i > 0) out.push({ kind: 'comma' });
         exprToTokens(a, out);

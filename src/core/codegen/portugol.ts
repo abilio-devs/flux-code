@@ -2,7 +2,8 @@
 import { allVariables, type Expr, type Program, type Statement, type Variable } from '../ast';
 import { formatExpr, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
-import { Writer, type GeneratedCode } from './common';
+import { BUILTINS } from '../builtins';
+import { Writer, usedBuiltins, type GeneratedCode } from './common';
 
 /** `escreva("Aprovado\n")`: o "\n" entra no último texto, ou vira mais uma parte. */
 function writeArgs(parts: Expr[], newline: boolean, vars: VarLookup): string {
@@ -19,7 +20,7 @@ function writeArgs(parts: Expr[], newline: boolean, vars: VarLookup): string {
 export function generatePortugol(program: Program): GeneratedCode {
   const vars = varLookup(allVariables(program), program.functions ?? []);
   const out = new Writer();
-  const fx = (e: Expr) => formatExpr(e, vars);
+  const fx = (e: Expr) => formatExpr(e, vars, undefined, undefined, true);
   const name = (id: string) => vars.get(id)?.name ?? '???';
   const callText = (fnId: string, args: Expr[]) => `${vars.fns?.get(fnId)?.name ?? '???'}(${args.map(fx).join(', ')})`;
   const target = (id: string, indices?: Expr[]) => `${name(id)}${(indices ?? []).map((i) => `[${fx(i)}]`).join('')}`;
@@ -100,8 +101,11 @@ export function generatePortugol(program: Program): GeneratedCode {
   const consts = program.variables.filter((v) => v.constValue);
   const locals = program.variables.filter((v) => !v.constValue);
 
+  const libs = [...new Map([...usedBuiltins(program)].map((n) => [BUILTINS[n].lib.name, BUILTINS[n].lib])).values()];
   out.line('programa {', null, true);
   out.indented(() => {
+    for (const lib of libs) out.line(`inclua biblioteca ${lib.name} --> ${lib.alias}`, null, true);
+    if (libs.length > 0) out.line('');
     // Constantes ficam fora das funções: todas enxergam.
     for (const v of consts) out.line(`const ${v.type} ${v.name} = ${fx(v.constValue!)}`);
     if (consts.length > 0) out.line('');

@@ -90,6 +90,7 @@ Conteúdo coberto: **sequência, decisão, repetição, vetores e matrizes, fun�
 | 2026-11-27 | **Nome do app: Flux Code** | Escolha do professor |
 | 2026-11-27 | **Publicar no GitHub Pages**: o repositório ganha um remoto no GitHub e cada push na `main` testa e publica (GitHub Actions). Substitui "Git só local" | Escolha do professor; https grátis, atualização com um push, e os testes de equivalência rodam também no Linux |
 | 2026-11-28 | **Escopo das funções:** cada função enxerga só os parâmetros, as variáveis dela e as constantes (constantes viram globais no código gerado). Vetor como parâmetro vai por referência (`dims: [0]` = qualquer tamanho); matriz ainda não pode ser parâmetro | Ensina a passar parâmetros; igual em Portugol, Python e C++ |
+| 2026-11-28 | **Funções prontas numa tabela só** (`builtins.ts`) e nomes delas reservados (`potencia`, `raiz`, `mat`, `u`...). `arredondar` arredonda o meio para longe do zero (Portugol/C++); o Python avisa que o `round` dele é diferente. `sorteia` fica fora da comparação nos testes | Uma fonte de verdade para cálculo e tradução; evita nomes que colidem com o código gerado |
 | 2026-11-27 | **Salvamento automático** (0,4 s depois de cada mudança e ao sair do app), sem botão Salvar. O topo do Montar mostra "Salvo no celular" | Aluno esquece de salvar; ninguém perde trabalho |
 | 2026-11-27 | **O app abre no último programa usado**; na primeira vez (ou se ele foi apagado), abre "Meus programas" com os exemplos | Volta direto ao que estava fazendo |
 | 2026-11-27 | **Exemplos e programas recebidos viram cópias** em Meus programas (nome repetido ganha " 2") | O aluno pode mexer à vontade sem estragar o original |
@@ -123,6 +124,7 @@ src/
     values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
     interpreter.ts interpretador passo a passo (classe Execution: console, teste de mesa, erros)
     codegen/       geradores: portugol.ts, python.ts, cpp.ts (+ common.ts). Devolvem LINHAS com o id do bloco
+    builtins.ts    funções prontas (tabela: tipos, explicação, cálculo, Portugol/Python/C++)
     share.ts       programa ↔ texto do link (formato compacto + deflate + base64url) e arquivo de backup, com conferência de tudo
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
@@ -367,3 +369,4 @@ programa {
 | 2026-11-27 | **Fase 8 concluída:** vetores e matrizes (`dims` na variável, expressão `index`, posição no Leia/Atribuição), fichas `[ ]` no teclado, casinhas no teste de mesa, erros de posição inexistente/sem valor, geradores e link/backup. Exemplo "Notas da turma (vetor)". 158 testes de unidade + 93 de equivalência. |
 | 2026-11-27 | **Fase 9 concluída:** arrastar bloco com toque longo e encaixe por ímã (testado com dedo e mouse simulados), área de trabalho com cartões (`layoutWorkspace`, grade de 24 px, `program.cards`, Organizar). O desenho mede os alvos no próprio conteúdo (o modo mover empurrava 76 px e errava o ímã). 160 testes de unidade. |
 | 2026-11-28 | **Fase 10 concluída:** funções (`FunctionDef`), blocos Chamar/Retorne, ficha de função com vírgula, cartões por função, edição em qualquer cartão (`locate`/`ownerOf`), interpretador com pilha de chamadas (cálculo passo a passo das chamadas dentro das contas), validação por escopo, geradores e link versão 2. Exemplo "Média com funções". 163 testes de unidade + 111 de equivalência. |
+| 2026-11-28 | **Fase 11 concluída:** 12 funções prontas (matemática, sorteio, texto, conversão) com aba "ƒ Prontas" no teclado, interpretador, geradores (bibliotecas/imports/includes) e link. Exemplo "Adivinhe o número". **Escopo das Fases 7 a 11 completo.** 165 testes de unidade + 120 de equivalência. |

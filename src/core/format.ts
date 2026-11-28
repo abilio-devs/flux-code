@@ -3,6 +3,7 @@
  * fluxograma (e, na Fase 4, no gerador de Portugol).
  */
 import type { Expr, Statement } from './ast';
+import { BUILTINS } from './builtins';
 import type { VarLookup } from './typecheck';
 
 /** Real sem casas decimais mantém o ".0" (7.0), para continuar parecendo real. */
@@ -32,8 +33,10 @@ export function formatExpr(
   varText?: (varId: string) => string,
   /** Troca uma posição de vetor (`notas[i]`) por outro texto (o valor dela). */
   indexText?: (e: Extract<Expr, { kind: 'index' }>) => string,
+  /** Código Portugol: função pronta com a biblioteca (`mat.potencia`). */
+  libs = false,
 ): string {
-  const fx = (e: Expr) => formatExpr(e, vars, varText, indexText);
+  const fx = (e: Expr) => formatExpr(e, vars, varText, indexText, libs);
   switch (expr.kind) {
     case 'int':
       return formatNumber(expr.value, false);
@@ -49,6 +52,8 @@ export function formatExpr(
       return varText ? varText(expr.varId) : (vars.get(expr.varId)?.name ?? MISSING_VAR_NAME);
     case 'call':
       return `${vars.fns?.get(expr.fnId)?.name ?? MISSING_VAR_NAME}(${expr.args.map(fx).join(', ')})`;
+    case 'builtin':
+      return libs ? BUILTINS[expr.name].portugol(expr.args.map(fx)) : `${expr.name}(${expr.args.map(fx).join(', ')})`;
     case 'index':
       if (indexText) return indexText(expr);
       return `${vars.get(expr.varId)?.name ?? MISSING_VAR_NAME}${expr.indices.map((i) => `[${fx(i)}]`).join('')}`;

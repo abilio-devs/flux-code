@@ -10,6 +10,9 @@ const PORTUGOL = [
   'programa', 'funcao', 'inicio', 'inteiro', 'real', 'caracter', 'cadeia', 'logico', 'vazio',
   'verdadeiro', 'falso', 'se', 'senao', 'enquanto', 'faca', 'para', 'escolha', 'caso', 'pare',
   'contrario', 'retorne', 'const', 'inclua', 'biblioteca', 'e', 'ou', 'nao', 'leia', 'escreva', 'limpa',
+  // Funções prontas e as bibliotecas (Fase 11)
+  'mat', 'u', 'tx', 'tp', 'potencia', 'raiz', 'arredondar', 'valor_absoluto', 'sorteia', 'numero_caracteres', 'caixa_alta',
+  'caixa_baixa', 'extrair_subtexto', 'cadeia_para_inteiro', 'cadeia_para_real', 'inteiro_para_cadeia',
 ];
 
 const CPP = [
@@ -26,6 +29,8 @@ const CPP = [
   'union', 'unsigned', 'using', 'virtual', 'void', 'volatile', 'wchar_t', 'while', 'xor', 'xor_eq',
   // Nomes usados pelo código C++ gerado
   'std', 'cin', 'cout', 'endl', 'main', 'string', 'include', 'iostream', 'NULL', 'getline', 'ws', 'to_string',
+  // Funções prontas e o que elas viram no C++ (Fase 11)
+  'pow', 'sqrt', 'fabs', 'rand', 'srand', 'time', 'stoi', 'stod', 'toupper', 'tolower', 'round',
 ];
 
 const PYTHON = [
@@ -34,7 +39,7 @@ const PYTHON = [
   'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in',
   'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield',
   // Funções que o código Python gerado usa (uma variável com esse nome as esconderia)
-  'print', 'input', 'int', 'float', 'str', 'bool', 'range', 'len', 'round', 'abs',
+  'print', 'input', 'int', 'float', 'str', 'bool', 'range', 'len', 'round', 'abs', 'math', 'random', 'upper', 'lower',
 ];
 
 const TABLE = new Map<string, Language[]>();

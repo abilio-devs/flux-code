@@ -127,12 +127,12 @@
 - [x] Execução: entra e sai da função no passo a passo (Início/Fim do cartão acendem), barra "Dentro de: Programa principal → media", colunas de cada função no teste de mesa, recursão com limite de 200, vetor por referência, `e`/`ou` não chama a função à toa
 - [x] Geradores (Portugol com constantes fora do `inicio`, `def` no Python, protótipos no C++) + 5 programas de equivalência + exemplo "Média com funções"
 
-## Fase 11 — Funções prontas
-- [ ] Matemática: potência, raiz quadrada, arredondar, valor absoluto
-- [ ] Util: sortear número (jogos) e aguardar
-- [ ] Texto: tamanho, pegar um pedaço, maiúsculas/minúsculas
-- [ ] Tipos: texto ↔ número
-- [ ] Na ficha "ƒ" do teclado, com explicação curta de cada uma; tradução para Python e C++
+## Fase 11 — Funções prontas ✅ (2026-11-28)
+- [x] Matemática: potencia, raiz, arredondar, valor_absoluto (`src/core/builtins.ts`: uma tabela com tipos, explicação, cálculo e tradução)
+- [x] Sorteio: sorteia (exemplo novo "Adivinhe o número"). O "aguardar" ficou de fora (não faz sentido no passo a passo)
+- [x] Texto: numero_caracteres, extrair_subtexto, caixa_alta, caixa_baixa
+- [x] Conversão: cadeia_para_inteiro, cadeia_para_real, inteiro_para_cadeia
+- [x] Aba "ƒ Prontas" no teclado, com explicação ao tocar; Portugol com `inclua biblioteca`, Python com `import math/random`, C++ com `#include` e funções auxiliares; 3 programas de equivalência
 ---
 
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)

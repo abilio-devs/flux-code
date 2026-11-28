@@ -4,6 +4,7 @@
  */
 import type { BinaryOp, DataType, Expr, FunctionDef, Program, Statement, Variable } from '../src/core/ast';
 import { EXAMPLES, mediaDasNotas } from '../src/core/examples';
+import type { BuiltinName } from '../src/core/builtins';
 
 export interface Case {
   name: string;
@@ -54,6 +55,7 @@ const prog = (name: string, variables: Variable[], body: Statement[], functions?
 const funcao = (id: string, returnType: DataType | null, params: Variable[], locals: Variable[], body: Statement[]): FunctionDef => ({ id, name: id, returnType, params, locals, body });
 const chama = (fnId: string, ...args: Expr[]): Expr => ({ kind: 'call', fnId, args });
 const chamar = (fnId: string, ...args: Expr[]): Statement => ({ kind: 'call', id: id(), fnId, args });
+const pronta = (name: BuiltinName, ...args: Expr[]): Expr => ({ kind: 'builtin', name, args });
 const retorne = (value?: Expr): Statement => (value ? { kind: 'return', id: id(), value } : { kind: 'return', id: id() });
 
 export const CASES: Case[] = [
@@ -337,6 +339,37 @@ export const CASES: Case[] = [
       funcao('quadMais1', 'inteiro', [variavel('w', 'inteiro')], [], [retorne(op('+', chama('quad', v('w')), int(1)))]),
     ]),
     inputs: [],
+  },  {
+    name: 'funções prontas de matemática',
+    program: prog('Matemática', [variavel('x', 'real'), variavel('n', 'inteiro')], [
+      leia('x', 'x = '),
+      escreva(txt('potência: '), pronta('potencia', v('x'), int(2))),
+      escreva(txt('raiz: '), pronta('raiz', pronta('potencia', v('x'), int(2)))),
+      escreva(txt('arredondado: '), pronta('arredondar', op('/', v('x'), int(3)), int(2))),
+      atrib('n', int(-7)),
+      escreva(txt('absoluto: '), pronta('valor_absoluto', v('n'))),
+      escreva(txt('hipotenusa: '), pronta('raiz', op('+', pronta('potencia', int(3), int(2)), pronta('potencia', int(4), int(2))))),
+    ]),
+    inputs: ['2.25'],
+  },
+  {
+    name: 'funções prontas de texto e conversão',
+    program: prog('Texto', [variavel('nome', 'cadeia'), variavel('idade', 'inteiro'), variavel('s', 'cadeia')], [
+      leia('nome', 'Nome: '),
+      escreva(txt('Letras: '), pronta('numero_caracteres', v('nome'))),
+      escreva(pronta('caixa_alta', v('nome')), txt(' / '), pronta('caixa_baixa', v('nome'))),
+      escreva(txt('Começo: '), pronta('extrair_subtexto', v('nome'), int(0), int(3))),
+      atrib('idade', pronta('cadeia_para_inteiro', txt('16'))),
+      escreva(txt('Daqui a 2 anos: '), op('+', v('idade'), int(2))),
+      atrib('s', op('+', pronta('inteiro_para_cadeia', v('idade')), txt(' anos'))),
+      escreva(v('s'), txt(' | '), op('*', pronta('cadeia_para_real', txt('2.5')), int(2))),
+    ]),
+    inputs: ['Mariana'],
+  },
+  {
+    name: 'sorteio (só compila: o resultado muda)',
+    program: prog('Dado', [variavel('d', 'inteiro')], [atrib('d', pronta('sorteia', int(1), int(6))), se(op('e', op('>=', v('d'), int(1)), op('<=', v('d'), int(6))), [escreva(txt('ok'))])]),
+    inputs: [],
   },  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
-  ...EXAMPLES.map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
+  ...EXAMPLES.filter((e) => !e.random).map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
 ];

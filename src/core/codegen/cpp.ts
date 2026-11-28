@@ -9,7 +9,8 @@
 import { allVariables, type DataType, type Expr, type FunctionDef, type Program, type Statement, type Variable } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
-import { Writer, allStatements, concatParts, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
+import { BUILTINS } from '../builtins';
+import { Writer, allStatements, argNeedsParens, concatParts, usedBuiltins, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
 
 const CPP_TYPE: Record<DataType, string> = {
   inteiro: 'int',
@@ -47,6 +48,8 @@ class CppExprs {
         return this.vars.get(e.varId)?.name ?? '???';
       case 'call':
         return `${this.vars.fns?.get(e.fnId)?.name ?? '???'}(${e.args.map((a) => this.expr(a)).join(', ')})`;
+      case 'builtin':
+        return BUILTINS[e.name].cpp(e.args.map((a) => (argNeedsParens(a) ? `(${this.expr(a)})` : this.expr(a))));
       case 'index':
         return `${this.vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${this.expr(i)}]`).join('')}`;
       case 'group':
@@ -189,10 +192,19 @@ export function generateCpp(program: Program): GeneratedCode {
   const consts = program.variables.filter((v) => v.constValue);
   const functions = program.functions ?? [];
 
+  const used = [...usedBuiltins(program)];
+  const includes = [...new Set(used.flatMap((n) => BUILTINS[n].cppIncludes ?? []))].sort();
   out.line('#include <iostream>', null, true);
   out.line('#include <string>', null, true);
+  for (const inc of includes) out.line(`#include <${inc}>`, null, true);
   out.line('using namespace std;', null, true);
   out.line('');
+  // Funções auxiliares das funções prontas que o C++ não tem igual.
+  const helpers = used.map((n) => BUILTINS[n].cppHelper).filter((h): h is string => !!h);
+  for (const h of helpers) {
+    for (const l of h.split('\n')) out.line(l, null, true);
+    out.line('');
+  }
   // Constantes fora do main: todas as funções enxergam.
   for (const v of consts) out.line(`const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue!)};`);
   if (consts.length > 0) out.line('');
@@ -201,6 +213,7 @@ export function generateCpp(program: Program): GeneratedCode {
   if (functions.length > 0) out.line('');
   out.line('int main() {', null, true);
   out.indented(() => {
+    if (used.includes('sorteia')) out.line('srand(time(0)); // o sorteio muda a cada execução', null, true);
     const locals = program.variables.filter((v) => !v.constValue);
     for (const v of locals) out.line(decl(v));
     if (locals.length > 0) out.line('');

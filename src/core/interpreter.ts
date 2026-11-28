@@ -23,6 +23,7 @@ import {
   type Statement,
   type Variable,
 } from './ast';
+import { BUILTINS, BuiltinError, type BuiltinName } from './builtins';
 import { blockLabel, formatExpr } from './format';
 import { TYPE_LABEL, varLookup, type VarLookup } from './typecheck';
 import { INT_MAX, INT_MIN, convertTo, displayValue, intValue, literalValue, parseInput, realValue, type Value } from './values';
@@ -169,6 +170,8 @@ function hasCall(e: Expr): boolean {
       return hasCall(e.inner);
     case 'index':
       return e.indices.some(hasCall);
+    case 'builtin':
+      return e.args.some(hasCall);
     default:
       return false;
   }
@@ -791,6 +794,11 @@ export class Execution {
         const cell = yield* this.cell(expr.varId, expr.indices, at);
         return this.readCell(expr.varId, cell, at);
       }
+      case 'builtin': {
+        const args: Value[] = [];
+        for (const a of expr.args) args.push(yield* this.evalG(a, at));
+        return this.runBuiltin(expr.name, args, at);
+      }
       case 'binary': {
         const l = yield* this.evalG(expr.left, at);
         if (expr.op === 'e' || expr.op === 'ou') {
@@ -835,6 +843,12 @@ export class Execution {
         });
         return this.readCell(expr.varId, this.cellOf(expr.varId, nums, at), at);
       }
+      case 'builtin':
+        return this.runBuiltin(
+          expr.name,
+          expr.args.map((a) => this.evaluate(a, at)),
+          at,
+        );
       case 'group':
         return this.evaluate(expr.inner, at);
       case 'unary':
@@ -851,6 +865,17 @@ export class Execution {
         }
         return this.applyBinary(expr.op, this.evaluate(expr.left, at), this.evaluate(expr.right, at), at);
       }
+    }
+  }
+
+  /** Função pronta: os valores viram o tipo do parâmetro (ex.: inteiro → real) e o erro vira mensagem para o aluno. */
+  private runBuiltin(name: BuiltinName, args: Value[], at: string): Value {
+    const b = BUILTINS[name];
+    try {
+      return b.run(args.map((v, i) => convertTo(b.params[i]?.type ?? v.type, v)));
+    } catch (e) {
+      if (e instanceof BuiltinError) throw new RunError(at, `${e.message} (${name}${this.where(at)})`);
+      throw e;
     }
   }
 

@@ -9,7 +9,8 @@
 import { allVariables, childLists, programBodies, walkStatements, type DataType, type Variable, type Expr, type ForStmt, type Program, type Statement } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
-import { COMPARISON, Writer, exprsOf, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
+import { BUILTINS } from '../builtins';
+import { COMPARISON, Writer, argNeedsParens, exprsOf, usedBuiltins, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
 
 type Ctx = 'top' | 'logic' | 'compare' | 'arith' | 'unary';
 
@@ -31,6 +32,8 @@ export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
       return vars.get(e.varId)?.name ?? '???';
     case 'call':
       return `${vars.fns?.get(e.fnId)?.name ?? '???'}(${e.args.map((a) => py(a, 'top')).join(', ')})`;
+    case 'builtin':
+      return BUILTINS[e.name].python(e.args.map((a) => (argNeedsParens(a) ? `(${py(a, 'top')})` : py(a, 'top'))));
     case 'index':
       return `${vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${py(i, 'top')}]`).join('')}`;
     case 'group':
@@ -246,6 +249,10 @@ export function generatePython(program: Program): GeneratedCode {
     for (const v of list) if (v.dims) out.line(`${v.name} = ${pyArray(v.type, v.dims)}`);
   };
 
+  const used = usedBuiltins(program);
+  const imports = new Set([...used].flatMap((n) => BUILTINS[n].pyImports ?? []));
+  for (const m of [...imports].sort()) out.line(`import ${m}`, null, true);
+  if (imports.size > 0) out.line('');
   // Constantes: no Python é só um nome em MAIÚSCULAS por costume (aqui, o nome que o aluno deu).
   const consts = program.variables.filter((v) => v.constValue);
   for (const v of consts) {
@@ -278,6 +285,7 @@ export function generatePython(program: Program): GeneratedCode {
     notes.push('Com números negativos, o // e o % do Python dão resultados diferentes do Portugol e do C++ (ex.: -7 // 2 dá -4, e não -3).');
   }
   if (readsType(program, vars, 'real')) notes.push('No Python, digite os números reais com ponto (7.5), e não com vírgula.');
+  if (used.has('arredondar')) notes.push('O round do Python arredonda o "meio" para o número par (round(2.5) dá 2): pode dar diferente do Portugol em números terminados em 5.');
   return { language: 'python', lines: out.lines, notes };
 }
 

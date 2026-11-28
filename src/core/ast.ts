@@ -11,6 +11,8 @@
  *   renomear uma variável atualiza o programa inteiro automaticamente.
  */
 
+import type { BuiltinName } from './builtins';
+
 /** Tipos de dados do Portugol Studio. */
 export type DataType = 'inteiro' | 'real' | 'caracter' | 'cadeia' | 'logico';
 
@@ -51,6 +53,8 @@ export type Expr =
   | { kind: 'index'; varId: string; indices: Expr[] }
   /** Chamada de função que devolve valor: `media(n1, n2)`. */
   | { kind: 'call'; fnId: string; args: Expr[] }
+  /** Função pronta (Fase 11): `potencia(2, 3)`, `raiz(x)`... Ver core/builtins.ts. */
+  | { kind: 'builtin'; name: BuiltinName; args: Expr[] }
   | { kind: 'unary'; op: UnaryOp; operand: Expr }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr }
   /** Parênteses que o aluno colocou. Mantidos para o código gerado ficar igual ao que ele montou. */
@@ -348,6 +352,7 @@ export function exprVarIds(expr: Expr, out: string[] = []): string[] {
       for (const i of expr.indices) exprVarIds(i, out);
       break;
     case 'call':
+    case 'builtin':
       for (const a of expr.args) exprVarIds(a, out);
       break;
     default:

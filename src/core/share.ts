@@ -9,6 +9,7 @@
  * Tudo o que chega por link é tratado como dado não confiável: o leitor
  * confere cada pedaço e devolve null se algo não bater.
  */
+import { isBuiltinName, type BuiltinName } from './builtins';
 import { DATA_TYPES, MAIN, MAX_MATRIX_SIDE, MAX_VECTOR, allVariables, newId, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
 
 export const SHARE_PARAM = 'p';
@@ -50,6 +51,8 @@ export function packProgram(p: Program): Packed {
         return ['x', vi(e.varId), e.indices.map(ex)];
       case 'call':
         return ['k', fi(e.fnId), e.args.map(ex)];
+      case 'builtin':
+        return ['b', e.name, e.args.map(ex)];
       case 'group':
         return ['g', ex(e.inner)];
       case 'unary':
@@ -178,6 +181,11 @@ export function unpackProgram(data: unknown): Program | null {
         case 'k': {
           if (!isArr(b) || b.length > 20) bad();
           return { kind: 'call', fnId: fnId(a), args: (b as unknown[]).map((x) => ex(x, depth + 1)) };
+        }
+        case 'b': {
+          const bn = str(a, 40);
+          if (!isBuiltinName(bn) || !isArr(b) || b.length > 5) bad();
+          return { kind: 'builtin', name: bn as BuiltinName, args: (b as unknown[]).map((x) => ex(x, depth + 1)) };
         }
         case 'x': {
           if (!isArr(b) || b.length < 1 || b.length > 2) bad();

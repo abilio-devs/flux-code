@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from '../core/ast';
+import { BUILTIN_LIST, type Builtin } from '../core/builtins';
 import { quoteText } from '../core/format';
 import { exprToTokens, parseTokens, type ParseResult, type Token } from '../core/tokens';
 import { assignMessage, canAssign, inferType, varLookup, type VarLookup } from '../core/typecheck';
@@ -24,7 +25,7 @@ interface Props {
 }
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'err';
-type Tab = 'contas' | 'comparar';
+type Tab = 'contas' | 'comparar' | 'prontas';
 type OpKey = BinaryOp | 'nao';
 
 const OP_NAMES: Record<OpKey, string> = {
@@ -73,6 +74,8 @@ function tokenLabel(t: Token, vars: VarLookup): string {
       return ']';
     case 'call':
       return vars.fns?.get(t.fnId)?.name ?? '???';
+    case 'builtin':
+      return t.name;
     case 'comma':
       return ',';
   }
@@ -84,6 +87,7 @@ function openCall(tokens: readonly Token[]): { fnId: string; arg: number } | nul
   let pendingCall: string | null = null;
   for (const t of tokens) {
     if (t.kind === 'call') pendingCall = t.fnId;
+    else if (t.kind === 'builtin') pendingCall = `pronta:${t.name}`;
     else if (t.kind === 'lparen') {
       stack.push(pendingCall ? { fnId: pendingCall, arg: 0 } : null);
       pendingCall = null;
@@ -176,6 +180,11 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
   const pushVar = (v: Variable) =>
     setTokens((ts) => (v.dims && !wantsWholeArray ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
   const pushCall = (fn: FunctionDef) => setTokens((ts) => [...ts, { kind: 'call', fnId: fn.id }, { kind: 'lparen' }]);
+  const [builtinHelp, setBuiltinHelp] = useState<string | null>(null);
+  const pushBuiltin = (b: Builtin) => {
+    setTokens((ts) => [...ts, { kind: 'builtin', name: b.name }, { kind: 'lparen' }]);
+    setBuiltinHelp(b.help);
+  };
   const closeBracket = () =>
     setTokens((ts) => {
       const next: Token[] = [...ts, { kind: 'rbracket' }];
@@ -299,15 +308,29 @@ export function ExpressionKeyboard({ title, prefix, variables, functions = [], i
                 ))}
             </div>
 
-            <div className="seg" role="tablist" aria-label="Tipo de operador">
-              {(['contas', 'comparar'] as const).map((t) => (
+            <div className="seg seg--3" role="tablist" aria-label="Tipo de operador">
+              {(['contas', 'comparar', 'prontas'] as const).map((t) => (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={`seg__btn${tab === t ? ' is-on' : ''}`} onClick={() => setTab(t)}>
-                  {t === 'contas' ? 'Contas' : 'Comparar'}
+                  {t === 'contas' ? 'Contas' : t === 'comparar' ? 'Comparar' : 'ƒ Prontas'}
                 </button>
               ))}
             </div>
 
-            {tab === 'contas' ? (
+            {tab === 'prontas' ? (
+              <div className="keyboard__builtins">
+                {(['Matemática', 'Sorteio', 'Texto', 'Conversão'] as const).map((g) => (
+                  <div key={g} className="keyboard__builtin-group">
+                    <span className="keyboard__builtin-title">{g}</span>
+                    {BUILTIN_LIST.filter((b) => b.group === g).map((b) => (
+                      <button key={b.name} type="button" className="key key--fn key--builtin" aria-label={`Função pronta ${b.name}: ${b.help}`} onClick={() => pushBuiltin(b)}>
+                        {b.name}( )
+                      </button>
+                    ))}
+                  </div>
+                ))}
+                <p className="keyboard__hint">{builtinHelp ?? 'Toque numa função pronta. Separe os valores com a vírgula que aparece no alto.'}</p>
+              </div>
+            ) : tab === 'contas' ? (
               <>
                 <div className="keyboard__row keyboard__row--7">
                   {MATH_OPS.map(opKey)}

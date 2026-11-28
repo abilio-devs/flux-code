@@ -541,3 +541,34 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---- Funções prontas no teclado ---- */
+.keyboard__builtins {
+  max-height: 34dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.keyboard__builtin-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyboard__builtin-title {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a5060;
+}
+
+.key--builtin {
+  height: 40px;
+  font-family: var(--font-code);
+  font-size: 13px;
+}

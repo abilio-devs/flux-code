@@ -3,6 +3,7 @@
  * (ver CLAUDE.md §5). Mensagens escritas para o aluno.
  */
 import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from './ast';
+import { BUILTINS } from './builtins';
 
 export type TypeResult = { ok: true; type: DataType } | { ok: false; message: string };
 
@@ -80,6 +81,19 @@ export function inferType(expr: Expr, vars: VarLookup): TypeResult {
         if (issue) return fail(issue);
       }
       return ok(fn.returnType);
+    }
+    case 'builtin': {
+      const b = BUILTINS[expr.name];
+      if (expr.args.length !== b.params.length) {
+        return fail(`A função ${b.name} precisa de ${b.params.length} ${b.params.length === 1 ? 'valor' : 'valores'} entre os parênteses, mas recebeu ${expr.args.length}.`);
+      }
+      for (const [i, a] of expr.args.entries()) {
+        const r = inferType(a, vars);
+        if (!r.ok) return r;
+        const p = b.params[i]!;
+        if (!canAssign(p.type, r.type)) return fail(`O ${p.name} de ${b.name} precisa ser ${TYPE_LABEL[p.type]}, mas é ${TYPE_LABEL[r.type]}.`);
+      }
+      return ok(b.returns);
     }
     case 'index': {
       const v = vars.get(expr.varId);

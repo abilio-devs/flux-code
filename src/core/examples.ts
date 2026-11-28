@@ -260,12 +260,38 @@ const mediaComFuncoes: Program = (() => {
   };
 })();
 
+const adivinhe: Program = (() => {
+  const b = builder('ad');
+  return {
+    version: 1,
+    name: 'Adivinhe o número',
+    variables: [variable('secreto', 'inteiro'), variable('palpite', 'inteiro'), variable('tentativas', 'inteiro')],
+    body: [
+      b.atrib('secreto', { kind: 'builtin', name: 'sorteia', args: [int(1), int(100)] }),
+      b.atrib('tentativas', int(0)),
+      {
+        kind: 'dowhile',
+        id: 'ad_repete',
+        body: [
+          b.leia('palpite', 'Seu palpite (1 a 100): '),
+          b.atrib('tentativas', op('+', ref('tentativas'), int(1))),
+          b.se(op('<', ref('palpite'), ref('secreto')), [b.escreva(txt('Mais alto!'))], [b.se(op('>', ref('palpite'), ref('secreto')), [b.escreva(txt('Mais baixo!'))])]),
+        ],
+        cond: op('!=', ref('palpite'), ref('secreto')),
+      },
+      b.escreva(txt('Acertou em '), ref('tentativas'), txt(' tentativas!')),
+    ],
+  };
+})();
+
 export interface Example {
   program: Program;
   /** O que o exemplo ensina (aparece no cartão). */
   topic: string;
   /** Entradas de exemplo para o Leia (usadas nos testes de equivalência). */
   sampleInputs: string[];
+  /** Usa sorteio: a saída muda a cada execução (fica fora da comparação nos testes). */
+  random?: boolean;
 }
 
 export const EXAMPLES: readonly Example[] = [
@@ -279,4 +305,5 @@ export const EXAMPLES: readonly Example[] = [
   { program: calculadora, topic: 'Menu com Escolha e Faça-enquanto', sampleInputs: ['1', '2', '3.5', '7', '2', '10', '4', '0'] },
   { program: notasDaTurma, topic: 'Vetor: guardar várias notas e comparar', sampleInputs: ['7', '5.5', '9', '3', '10'] },
   { program: mediaComFuncoes, topic: 'Funções: uma calcula e devolve, a outra só mostra', sampleInputs: ['6', '9'] },
+  { program: adivinhe, topic: 'Jogo: sorteio, Faça-enquanto e Se', sampleInputs: [], random: true },
 ];

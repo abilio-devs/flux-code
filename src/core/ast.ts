@@ -166,13 +166,28 @@ export interface CommentStmt {
 export type Statement = ReadStmt | WriteStmt | AssignStmt | IfStmt | WhileStmt | ForStmt | DoWhileStmt | SwitchStmt | BreakStmt | CommentStmt;
 export type StatementKind = Statement['kind'];
 
+/** Posição de um cartão na área de trabalho (em px, já encaixada na grade). */
+export interface CardPos {
+  x: number;
+  y: number;
+}
+
 export interface Program {
-  /** Versão do formato, para migrar programas salvos/compartilhados no futuro. */
-  version: 1;
+  /**
+   * Versão do formato. 1: só o programa principal. 2: com funções e posição
+   * dos cartões. Programas da versão 1 abrem sem mudança (os campos novos são opcionais).
+   */
+  version: 1 | 2;
   name: string;
   variables: Variable[];
   body: Statement[];
+  /** Posição dos cartões na área de trabalho (`main` = programa principal). */
+  cards?: Record<string, CardPos>;
 }
+
+/** Tamanho da grade da área de trabalho: os cartões "grudam" nela. */
+export const GRID = 24;
+export const snapToGrid = (n: number) => Math.max(0, Math.round(n / GRID) * GRID);
 
 // ---------------------------------------------------------------------------
 // Utilitários
@@ -186,7 +201,7 @@ export function newId(): string {
 }
 
 export function emptyProgram(name = 'Novo programa'): Program {
-  return { version: 1, name, variables: [], body: [] };
+  return { version: 2, name, variables: [], body: [] };
 }
 
 /** Os blocos filhos de um bloco, em ordem (vazio para blocos simples). */

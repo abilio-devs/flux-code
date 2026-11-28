@@ -125,8 +125,8 @@ src/
     share.ts       programa ↔ texto do link (formato compacto + deflate + base64url) e arquivo de backup, com conferência de tudo
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
-    layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
-    FlowChart.tsx  desenha o layout; rolagem nativa + zoom (pinça, Ctrl+roda, botões)
+    layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+") e área de trabalho (cartões na grade). Puro e testado
+    FlowChart.tsx  desenha os cartões; rolagem nativa + zoom; arrastar bloco (toque longo, ímã) e cartão (grade)
     Shape.tsx      formas dos blocos (oval, paralelogramo, retângulo, losango, hexágono)
   editor/        ← tela Montar
     EditorScreen.tsx  junta fluxograma, faixa de variáveis, desfazer/refazer e os painéis
@@ -364,3 +364,4 @@ programa {
 | 2026-11-27 | **Pendências técnicas das Fases 2 a 5:** mover bloco para qualquer "+" (dentro/fora de Se e laços), execução guardada no App (trocar de aba não zera), rótulo Sim/Não do caminho seguido destacado, linha executando em verde na aba Código, cerimônia do C++ recolhida, aviso de acento no `char`, backup em arquivo .json (salvar/restaurar) e armazenamento persistente no app instalado. Testado no navegador em 375px. 142 testes de unidade + 60 de equivalência. |
 | 2026-11-27 | **Fase 7 concluída:** Faça-enquanto, Escolha (padrão do Python), Pare, Constantes e Comentário, no fluxograma, no interpretador, nos três geradores, no link/backup e na validação. Novo exemplo "Calculadora com menu". 150 testes de unidade + 78 de equivalência. |
 | 2026-11-27 | **Fase 8 concluída:** vetores e matrizes (`dims` na variável, expressão `index`, posição no Leia/Atribuição), fichas `[ ]` no teclado, casinhas no teste de mesa, erros de posição inexistente/sem valor, geradores e link/backup. Exemplo "Notas da turma (vetor)". 158 testes de unidade + 93 de equivalência. |
+| 2026-11-27 | **Fase 9 concluída:** arrastar bloco com toque longo e encaixe por ímã (testado com dedo e mouse simulados), área de trabalho com cartões (`layoutWorkspace`, grade de 24 px, `program.cards`, Organizar). O desenho mede os alvos no próprio conteúdo (o modo mover empurrava 76 px e errava o ímã). 160 testes de unidade. |

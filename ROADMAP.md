@@ -113,12 +113,12 @@
 - [x] Erro de aluno para posição que não existe ("vai de 0 até 4") e para posição sem valor
 - [x] Geradores (Python cria `[0.0] * 5` e a matriz com list comprehension) + equivalência (notas, maior, busca com pare, matriz) + exemplo "Notas da turma (vetor)"
 
-## Fase 9 — Área de trabalho
-- [ ] **Arrastar bloco com o dedo:** toque longo para pegar, o bloco segue o dedo, os encaixes válidos acendem como ímãs, solta e encaixa (o mais perto ganha); rolagem automática perto da borda; soltar fora cancela
-- [ ] Os botões ⇄ Mover e ↑ ↓ continuam (nunca depender só de arrastar)
-- [ ] **Área de trabalho infinita** (arrastar com um dedo, pinça para zoom) com **cartões**: o programa principal e, depois, cada função
-- [ ] Cartões se arrastam pelo cabeçalho e **grudam na grade**; posição salva no programa; botão "Organizar"
-- [ ] Formato do programa **versão 2** com migração da versão 1 (links, QR e backups antigos continuam abrindo)
+## Fase 9 — Área de trabalho ✅ (2026-11-27)
+- [x] **Arrastar bloco com o dedo:** toque longo (0,38 s; se o dedo andar antes, é rolagem), o bloco segue o dedo, os encaixes válidos acendem e o mais perto (até 64 px) vira ímã; rolagem automática perto da borda; soltar fora cancela. No computador, arrastar com o mouse
+- [x] Os botões ⇄ Mover e ↑ ↓ continuam (nunca depender só de arrastar)
+- [x] **Área de trabalho** com **cartões** (`layoutWorkspace`): cada cartão tem o próprio fluxograma; com um cartão só, fica igual ao fluxograma de antes (sem moldura)
+- [x] Cartões se arrastam pelo cabeçalho e **grudam na grade** de 24 px (fundo pontilhado); posição salva em `program.cards` (com desfazer); botão "Organizar". Aparecem quando existirem funções (Fase 10)
+- [~] Formato do programa **versão 2**: campos novos opcionais (programas da versão 1 abrem sem mudança); o link/backup com funções e cartões entra na Fase 10
 
 ## Fase 10 — Funções
 - [ ] Criar função (nome, parâmetros com tipo, tipo de retorno ou "vazio") como um cartão novo

@@ -166,6 +166,14 @@ export function isInside(program: Program, id: string, at: ListRef): boolean {
   return false;
 }
 
+/** O bloco pode ir para este "+"? (fora dele mesmo e não colado onde já está) */
+export function canMoveTo(program: Program, id: string, at: InsertAt): boolean {
+  const loc = findStatement(program.body, id);
+  if (!loc || isInside(program, id, at)) return false;
+  const same = at.parentId === loc.ref.parentId && at.branch === loc.ref.branch;
+  return !(same && (at.index === loc.index || at.index === loc.index + 1));
+}
+
 /**
  * Leva o bloco (com tudo o que tem dentro) para outro ponto do programa, inclusive
  * para dentro ou para fora de um Se ou laço. `at` é contado ANTES de tirar o bloco

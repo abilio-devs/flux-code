@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutProgram, SIZE, type FlowLayout, type FlowNode } from './layout';
+import { arrangeCards, CARD_HEADER, layoutProgram, SIZE, type FlowLayout, type FlowNode } from './layout';
 import { mediaDasNotas } from '../core/examples';
 import type { Program, Statement } from '../core/ast';
 
@@ -114,5 +114,32 @@ describe('layoutProgram', () => {
       body: [{ kind: 'write', id: 'w', parts: [{ kind: 'text', value: 'x'.repeat(200) }] }],
     };
     expect(node(layoutProgram(p), 'w').w).toBe(280);
+  });
+});
+
+describe('área de trabalho (cartões)', () => {
+  const fake = (w: number, h: number) => ({ width: w, height: h, nodes: [], edges: [], labels: [], inserts: [] });
+
+  it('um cartão só: sem moldura, do tamanho do fluxograma', () => {
+    const ws = arrangeCards([{ key: 'main', title: 'Principal', layout: fake(300, 500) }]);
+    expect(ws.cards[0]).toMatchObject({ x: 0, y: 0, w: 300, h: 500, framed: false });
+    expect(ws).toMatchObject({ width: 300, height: 500 });
+  });
+
+  it('vários cartões: lado a lado, na grade, e posição salva gruda na grade', () => {
+    const ws = arrangeCards(
+      [
+        { key: 'main', title: 'Principal', layout: fake(300, 500) },
+        { key: 'f1', title: 'media', layout: fake(200, 300) },
+        { key: 'f2', title: 'maior', layout: fake(200, 300) },
+      ],
+      { f2: { x: 101, y: 610 } },
+    );
+    expect(ws.cards.map((c) => [c.key, c.x, c.y, c.framed])).toEqual([
+      ['main', 0, 0, true],
+      ['f1', 360, 0, true],
+      ['f2', 96, 600, true],
+    ]);
+    expect(ws.cards[0]!.h).toBe(500 + CARD_HEADER);
   });
 });

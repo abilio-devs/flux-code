@@ -6,7 +6,7 @@ import {
   deleteVariable,
   findStatement,
   insertStatement,
-  isInside,
+  canMoveTo,
   moveStatement,
   moveStatementTo,
   replaceStatement,
@@ -18,7 +18,7 @@ import { validateProgram } from '../core/validate';
 import { blockLabel } from '../core/format';
 import { varLookup } from '../core/typecheck';
 import { FlowChart } from '../flow/FlowChart';
-import { layoutProgram } from '../flow/layout';
+import { layoutWorkspace } from '../flow/layout';
 import { BlockEditor } from './BlockEditor';
 import { BlockPicker } from './BlockPicker';
 import type { HistoryAction, HistoryState } from './history';
@@ -62,7 +62,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
   const apply = (update: (p: Program) => Program) => dispatch({ type: 'apply', update });
   const close = () => setPanel({ kind: 'none' });
 
-  const layout = useMemo(() => layoutProgram(program), [program]);
+  const workspace = useMemo(() => layoutWorkspace(program), [program]);
   const issues = useMemo(() => validateProgram(program), [program]);
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
@@ -146,7 +146,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
 
       <div className="editor__flow">
         <FlowChart
-          layout={layout}
+          workspace={workspace}
           selectedId={selectedId}
           errorIds={errorIds}
           onSelectBlock={moving ? undefined : (id) => setPanel({ kind: 'edit-block', id })}
@@ -160,16 +160,11 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             close();
           }}
           moving={moving !== null}
-          insertFilter={
-            moving
-              ? (at) => {
-                  // Só os "+" que mudam algo: fora do próprio bloco e não colados nele.
-                  if (isInside(program, moving.stmt.id, at)) return false;
-                  const same = at.parentId === moving.ref.parentId && at.branch === moving.ref.branch;
-                  return !(same && (at.index === moving.index || at.index === moving.index + 1));
-                }
-              : undefined
-          }
+          insertFilter={moving ? (at) => canMoveTo(program, moving.stmt.id, at) : undefined}
+          onDropBlock={moving ? undefined : (id, at) => apply((p) => moveStatementTo(p, id, at))}
+          canDrop={(id, at) => canMoveTo(program, id, at)}
+          onMoveCard={(key, x, y) => apply((p) => ({ ...p, cards: { ...p.cards, [key]: { x, y } } }))}
+          onArrange={() => apply((p) => ({ ...p, cards: undefined }))}
         />
         {moving && (
           <div className="move-banner" role="status">

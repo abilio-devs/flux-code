@@ -1,17 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { snapToGrid } from '../core/ast';
 import type { InsertAt } from '../core/edit';
 import { Shape } from './Shape';
-import type { FlowLayout, FlowNode } from './layout';
+import { CARD_HEADER, type FlowLayout, type FlowNode, type Workspace, type WorkspaceCard } from './layout';
 import './flow.css';
 
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 2;
 const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
+/** Toque longo para pegar um bloco (mais curto que isso é rolagem ou toque normal). */
+const LONG_PRESS_MS = 380;
+/** Se o dedo andar mais que isso antes do toque longo, é rolagem. */
+const MOVE_TOLERANCE = 8;
+/** Distância (px na tela) em que um "+" puxa o bloco como ímã. */
+const MAGNET_RADIUS = 64;
+/** Perto da borda, a área de trabalho rola sozinha durante o arrasto. */
+const EDGE = 48;
+
 export type ActiveTone = 'run' | 'error' | 'done';
 
 interface Props {
-  layout: FlowLayout;
+  workspace: Workspace;
   selectedId?: string | null;
   /** Blocos com problema (borda vermelha). */
   errorIds?: ReadonlySet<string>;
@@ -32,22 +42,68 @@ interface Props {
   activeCase?: number;
   /** Começo do nome do bloco para leitores de tela (o que tocar faz). */
   actionLabel?: string;
+  /** Arrastar bloco com o dedo: solta num "+" aceito. Sem esta função não dá para arrastar. */
+  onDropBlock?(stmtId: string, at: InsertAt): void;
+  canDrop?(stmtId: string, at: InsertAt): boolean;
+  /** Arrastar cartão pelo cabeçalho (posição já encaixada na grade). */
+  onMoveCard?(key: string, x: number, y: number): void;
+  /** Botão "Organizar" (só aparece com mais de um cartão). */
+  onArrange?(): void;
 }
 
 const NO_ERRORS: ReadonlySet<string> = new Set();
 
+interface BlockDrag {
+  stmtId: string;
+  label: string;
+  /** Dedo/mouse na tela. */
+  x: number;
+  y: number;
+  target: { key: string; at: InsertAt } | null;
+}
+
+interface CardDrag {
+  key: string;
+  x: number;
+  y: number;
+}
+
 /**
- * Fluxograma com rolagem nativa (arrastar com um dedo) e zoom com pinça,
- * Ctrl+roda do mouse ou os botões −/+.
+ * Área de trabalho: cartões com fluxogramas. Rolagem nativa (um dedo), zoom
+ * (pinça, Ctrl+roda, botões), arrastar bloco (toque longo; encaixa no "+" mais
+ * perto, como ímã) e arrastar cartão pelo cabeçalho (gruda na grade).
  */
-export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', activeBranch, activeCase, actionLabel = 'Editar bloco', insertFilter, moving = false }: Props) {
+export function FlowChart(props: Props) {
+  const {
+    workspace,
+    selectedId = null,
+    errorIds = NO_ERRORS,
+    onSelectBlock,
+    onInsert,
+    activeKey = null,
+    activeTone = 'run',
+    activeBranch,
+    activeCase,
+    actionLabel = 'Editar bloco',
+    insertFilter,
+    moving = false,
+    onDropBlock,
+    canDrop,
+    onArrange,
+  } = props;
   const viewportRef = useRef<HTMLDivElement>(null);
+  const sizerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(scale);
-  const widthRef = useRef(layout.width);
-  widthRef.current = layout.width;
+  const widthRef = useRef(workspace.width);
+  widthRef.current = workspace.width;
   /** Ponto do conteúdo que deve ficar parado sob o dedo/centro durante o zoom. */
   const anchor = useRef<{ cx: number; cy: number; px: number; py: number } | null>(null);
+  const [drag, setDrag] = useState<BlockDrag | null>(null);
+  const [cardDrag, setCardDrag] = useState<CardDrag | null>(null);
+  // Os listeners nativos leem sempre as props e o estado mais recentes por aqui.
+  const live = useRef({ props, drag, cardDrag });
+  live.current = { props, drag, cardDrag };
 
   // Quando o conteúdo é mais estreito que a tela, ele fica centralizado (margem dos lados).
   const sideMargin = (s: number) => {
@@ -68,13 +124,16 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
     setScale(target);
   }).current;
 
-  // Ao abrir: se o fluxograma for mais largo que a tela, já começa ajustado à largura.
+  // Ao abrir: se o primeiro cartão for mais largo que a tela, já começa ajustado à largura.
   useLayoutEffect(() => {
     const vp = viewportRef.current;
-    if (!vp || widthRef.current <= vp.clientWidth) return;
-    const fit = Math.max(0.7, clampScale(vp.clientWidth / widthRef.current));
+    const first = workspace.cards[0];
+    if (!vp || !first || first.w <= vp.clientWidth) return;
+    const fit = Math.max(0.7, clampScale(vp.clientWidth / first.w));
     scaleRef.current = fit;
     setScale(fit);
+    // Só na abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useLayoutEffect(() => {
@@ -89,33 +148,18 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
   // Rola até o bloco em execução quando ele sai da parte visível.
   useEffect(() => {
     const vp = viewportRef.current;
-    const n = activeKey ? layout.nodes.find((node) => node.key === activeKey) : undefined;
-    if (!vp || !n) return;
+    if (!vp || !activeKey) return;
+    let found: { card: WorkspaceCard; node: FlowNode } | null = null;
+    for (const card of workspace.cards) {
+      const node = card.layout.nodes.find((n) => n.key === activeKey);
+      if (node) found = { card, node };
+    }
+    if (!found) return;
+    const { card, node: n } = found;
     const s = scaleRef.current;
-    const left = n.x * s + sideMargin(s);
-    const top = n.y * s;
-    const w = n.w * s;
-    const h = n.h * s;
-    const pad = 16;
-    let x = vp.scrollLeft;
-    let y = vp.scrollTop;
-    if (top < y + pad || top + h > y + vp.clientHeight - pad) y = top - (vp.clientHeight - h) / 2;
-    if (left < x + pad || left + w > x + vp.clientWidth - pad) x = left - (vp.clientWidth - w) / 2;
-    if (x === vp.scrollLeft && y === vp.scrollTop) return;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
-    // sideMargin lê refs: não precisa estar nas dependências.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, layout]);
-
-  // Rola até o bloco em execução quando ele sai da parte visível.
-  useEffect(() => {
-    const vp = viewportRef.current;
-    const n = activeKey ? layout.nodes.find((node) => node.key === activeKey) : undefined;
-    if (!vp || !n) return;
-    const s = scaleRef.current;
-    const left = n.x * s + sideMargin(s);
-    const top = n.y * s;
+    const header = card.framed ? CARD_HEADER : 0;
+    const left = (card.x + n.x) * s + sideMargin(s);
+    const top = (card.y + header + n.y) * s;
     const w = n.w * s;
     const h = n.h * s;
     const pad = 16;
@@ -128,13 +172,124 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
     if (Math.abs(x - vp.scrollLeft) < 1 && Math.abs(y - vp.scrollTop) < 1) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
-  }, [activeKey, layout]);
+    // sideMargin lê refs: não precisa estar nas dependências.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey, workspace]);
 
-  // Pinça (dois dedos) e Ctrl+roda. Listeners nativos porque precisam de preventDefault.
+  // Gestos: pinça e Ctrl+roda (zoom), arrastar bloco (toque longo ou mouse) e arrastar cartão.
+  // Listeners nativos porque precisam de preventDefault (os do React são "passivos").
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
     let pinch: { dist: number; scale: number } | null = null;
+    /** Bloco pressionado, esperando o toque longo (ou o mouse andar). */
+    let pending: { stmtId: string; x: number; y: number; timer: number } | null = null;
+    /** Cartão sendo arrastado. */
+    let card: { key: string; startX: number; startY: number; origX: number; origY: number } | null = null;
+    let pointer = { x: 0, y: 0 };
+    let raf = 0;
+    let suppressClick = false;
+
+    /** O "+" aceito mais perto do ponto da tela (ou null). */
+    const findTarget = (stmtId: string, x: number, y: number): BlockDrag['target'] => {
+      const { props: p } = live.current;
+      // Medido no próprio conteúdo: já inclui rolagem, centralização e margens.
+      const r = sizerRef.current?.getBoundingClientRect();
+      if (!r) return null;
+      const s = scaleRef.current;
+      let best: BlockDrag['target'] = null;
+      let bestDist = MAGNET_RADIUS;
+      for (const c of p.workspace.cards) {
+        const header = c.framed ? CARD_HEADER : 0;
+        for (const ins of c.layout.inserts) {
+          if (p.canDrop && !p.canDrop(stmtId, ins.at)) continue;
+          const ix = r.left + (c.x + ins.x) * s;
+          const iy = r.top + (c.y + header + ins.y) * s;
+          const d = Math.hypot(ix - x, iy - y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { key: ins.key, at: ins.at };
+          }
+        }
+      }
+      return best;
+    };
+
+    const labelOf = (stmtId: string) => {
+      for (const c of live.current.props.workspace.cards) {
+        const n = c.layout.nodes.find((node) => node.stmtId === stmtId);
+        if (n) return [n.title, n.code].filter(Boolean).join(' ') || n.sub;
+      }
+      return '';
+    };
+
+    const autoScroll = () => {
+      const d = live.current.drag;
+      if (!d) return;
+      const r = vp.getBoundingClientRect();
+      let moved = false;
+      if (pointer.y < r.top + EDGE) (vp.scrollTop -= 10), (moved = true);
+      else if (pointer.y > r.bottom - EDGE) (vp.scrollTop += 10), (moved = true);
+      if (pointer.x < r.left + EDGE) (vp.scrollLeft -= 10), (moved = true);
+      else if (pointer.x > r.right - EDGE) (vp.scrollLeft += 10), (moved = true);
+      if (moved) setDrag((cur) => (cur ? { ...cur, target: findTarget(cur.stmtId, pointer.x, pointer.y) } : cur));
+      raf = requestAnimationFrame(autoScroll);
+    };
+
+    const beginBlockDrag = (stmtId: string, x: number, y: number) => {
+      pending = null;
+      navigator.vibrate?.(20);
+      pointer = { x, y };
+      const d: BlockDrag = { stmtId, label: labelOf(stmtId), x, y, target: findTarget(stmtId, x, y) };
+      live.current.drag = d;
+      setDrag(d);
+      raf = requestAnimationFrame(autoScroll);
+    };
+
+    const moveBlockDrag = (x: number, y: number) => {
+      pointer = { x, y };
+      setDrag((cur) => (cur ? { ...cur, x, y, target: findTarget(cur.stmtId, x, y) } : cur));
+    };
+
+    const endBlockDrag = () => {
+      cancelAnimationFrame(raf);
+      const d = live.current.drag;
+      live.current.drag = null;
+      setDrag(null);
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 400);
+      if (d?.target) live.current.props.onDropBlock?.(d.stmtId, d.target.at);
+    };
+
+    const beginCardDrag = (key: string, x: number, y: number) => {
+      const c = live.current.props.workspace.cards.find((cc) => cc.key === key);
+      if (!c) return;
+      card = { key, startX: x, startY: y, origX: c.x, origY: c.y };
+      setCardDrag({ key, x: c.x, y: c.y });
+    };
+
+    const moveCardDrag = (x: number, y: number) => {
+      if (!card) return;
+      const s = scaleRef.current;
+      const nx = snapToGrid(card.origX + (x - card.startX) / s);
+      const ny = snapToGrid(card.origY + (y - card.startY) / s);
+      const key = card.key;
+      setCardDrag((cur) => (cur && cur.x === nx && cur.y === ny ? cur : { key, x: nx, y: ny }));
+    };
+
+    const endCardDrag = () => {
+      const c = live.current.cardDrag;
+      card = null;
+      setCardDrag(null);
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 400);
+      if (c) live.current.props.onMoveCard?.(c.key, c.x, c.y);
+    };
+
+    const blockUnder = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-drag-stmt]')?.dataset.dragStmt : undefined);
+    const cardUnder = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-card-handle]')?.dataset.cardHandle : undefined);
+
+    // ---- Toque ----
     const touchInfo = (e: TouchEvent) => {
       const a = e.touches.item(0);
       const b = e.touches.item(1);
@@ -146,37 +301,132 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
         y: (a.clientY + b.clientY) / 2 - r.top,
       };
     };
-    const onStart = (e: TouchEvent) => {
+    const onTouchStart = (e: TouchEvent) => {
       const t = touchInfo(e);
-      if (t && e.touches.length === 2) pinch = { dist: t.dist, scale: scaleRef.current };
+      if (t && e.touches.length === 2) {
+        pinch = { dist: t.dist, scale: scaleRef.current };
+        if (pending) clearTimeout(pending.timer);
+        pending = null;
+        return;
+      }
+      const one = e.touches.item(0);
+      if (!one || e.touches.length !== 1) return;
+      const { props: p } = live.current;
+      const cardKey = p.onMoveCard ? cardUnder(e.target) : undefined;
+      if (cardKey) {
+        beginCardDrag(cardKey, one.clientX, one.clientY);
+        return;
+      }
+      const stmtId = p.onDropBlock ? blockUnder(e.target) : undefined;
+      if (stmtId) {
+        const x = one.clientX;
+        const y = one.clientY;
+        pending = { stmtId, x, y, timer: window.setTimeout(() => beginBlockDrag(stmtId, x, y), LONG_PRESS_MS) };
+      }
     };
-    const onMove = (e: TouchEvent) => {
-      const t = touchInfo(e);
-      if (!pinch || !t || e.touches.length !== 2) return;
-      e.preventDefault();
-      zoomTo((pinch.scale * t.dist) / pinch.dist, t.x, t.y);
+    const onTouchMove = (e: TouchEvent) => {
+      const one = e.touches.item(0);
+      if (pinch) {
+        const t = touchInfo(e);
+        if (!t || e.touches.length !== 2) return;
+        e.preventDefault();
+        zoomTo((pinch.scale * t.dist) / pinch.dist, t.x, t.y);
+        return;
+      }
+      if (!one) return;
+      if (live.current.drag) {
+        e.preventDefault();
+        moveBlockDrag(one.clientX, one.clientY);
+      } else if (card) {
+        e.preventDefault();
+        moveCardDrag(one.clientX, one.clientY);
+      } else if (pending && Math.hypot(one.clientX - pending.x, one.clientY - pending.y) > MOVE_TOLERANCE) {
+        // O dedo andou: é rolagem, não arrasto.
+        clearTimeout(pending.timer);
+        pending = null;
+      }
     };
-    const onEnd = (e: TouchEvent) => {
+    const onTouchEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) pinch = null;
+      if (pending) clearTimeout(pending.timer);
+      pending = null;
+      if (live.current.drag) {
+        e.preventDefault();
+        endBlockDrag();
+      } else if (card) {
+        e.preventDefault();
+        endCardDrag();
+      }
     };
+
+    // ---- Mouse (computador) ----
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const { props: p } = live.current;
+      const cardKey = p.onMoveCard ? cardUnder(e.target) : undefined;
+      if (cardKey) {
+        e.preventDefault();
+        beginCardDrag(cardKey, e.clientX, e.clientY);
+        return;
+      }
+      const stmtId = p.onDropBlock ? blockUnder(e.target) : undefined;
+      if (stmtId) pending = { stmtId, x: e.clientX, y: e.clientY, timer: 0 };
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      if (live.current.drag) moveBlockDrag(e.clientX, e.clientY);
+      else if (card) moveCardDrag(e.clientX, e.clientY);
+      else if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > MOVE_TOLERANCE) beginBlockDrag(pending.stmtId, e.clientX, e.clientY);
+    };
+    const onMouseUp = () => {
+      pending = null;
+      if (live.current.drag) endBlockDrag();
+      else if (card) endCardDrag();
+    };
+    // Depois de arrastar, o "clique" que vem junto não abre o bloco.
+    const onClickCapture = (e: MouseEvent) => {
+      if (!suppressClick) return;
+      e.stopPropagation();
+      e.preventDefault();
+      suppressClick = false;
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      // Toque longo no celular abriria o menu do navegador.
+      if (blockUnder(e.target) && live.current.props.onDropBlock) e.preventDefault();
+    };
+
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
       const r = vp.getBoundingClientRect();
       zoomTo(scaleRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
     };
-    vp.addEventListener('touchstart', onStart, { passive: true });
-    vp.addEventListener('touchmove', onMove, { passive: false });
-    vp.addEventListener('touchend', onEnd);
-    vp.addEventListener('touchcancel', onEnd);
+
+    vp.addEventListener('touchstart', onTouchStart, { passive: true });
+    vp.addEventListener('touchmove', onTouchMove, { passive: false });
+    vp.addEventListener('touchend', onTouchEnd, { passive: false });
+    vp.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    vp.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    vp.addEventListener('click', onClickCapture, true);
+    vp.addEventListener('contextmenu', onContextMenu);
     vp.addEventListener('wheel', onWheel, { passive: false });
     return () => {
-      vp.removeEventListener('touchstart', onStart);
-      vp.removeEventListener('touchmove', onMove);
-      vp.removeEventListener('touchend', onEnd);
-      vp.removeEventListener('touchcancel', onEnd);
+      if (pending) clearTimeout(pending.timer);
+      cancelAnimationFrame(raf);
+      vp.removeEventListener('touchstart', onTouchStart);
+      vp.removeEventListener('touchmove', onTouchMove);
+      vp.removeEventListener('touchend', onTouchEnd);
+      vp.removeEventListener('touchcancel', onTouchEnd);
+      vp.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      vp.removeEventListener('click', onClickCapture, true);
+      vp.removeEventListener('contextmenu', onContextMenu);
       vp.removeEventListener('wheel', onWheel);
     };
+    // sideMargin e findTarget leem refs; zoomTo é estável.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomTo]);
 
   /** Rótulo do caminho seguido pelo bloco ativo (Sim/Não ou o caso do Escolha). */
@@ -186,68 +436,115 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
     return activeBranch !== undefined && (l.tone === 'yes') === activeBranch;
   };
 
-  const sizer: CSSProperties = { width: layout.width * scale, height: layout.height * scale };
-  const canvas: CSSProperties = { width: layout.width, height: layout.height, transform: `scale(${scale})` };
+  const sizer: CSSProperties = { width: workspace.width * scale, height: workspace.height * scale };
+  const canvas: CSSProperties = { width: workspace.width, height: workspace.height, transform: `scale(${scale})` };
+  const showInserts = drag !== null || !!onInsert;
 
   return (
-    <div className={`flow${moving ? ' flow--moving' : ''}`}>
+    <div className={`flow${moving ? ' flow--moving' : ''}${drag ? ' flow--dragging' : ''}`}>
       <div className="flow__viewport" ref={viewportRef}>
-        <div className="flow__sizer" style={sizer}>
+        <div className="flow__sizer" style={sizer} ref={sizerRef}>
           <div className="flow__canvas" style={canvas}>
-            <svg className="flow__edges" width={layout.width} height={layout.height} aria-hidden="true">
-              <defs>
-                <marker id="flow-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M0,0 L10,5 L0,10 z" className="flow__arrowhead" />
-                </marker>
-              </defs>
-              {layout.edges.map((e, i) => (
-                <polyline
-                  key={i}
-                  points={e.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                  markerEnd={e.arrow ? 'url(#flow-arrow)' : undefined}
-                />
-              ))}
-            </svg>
+            {workspace.cards.map((card) => {
+              const pos = cardDrag?.key === card.key ? cardDrag : card;
+              const header = card.framed ? CARD_HEADER : 0;
+              const l = card.layout;
+              const inserts = drag
+                ? l.inserts.filter((ins) => !canDrop || canDrop(drag.stmtId, ins.at))
+                : onInsert
+                  ? l.inserts.filter((ins) => !insertFilter || insertFilter(ins.at))
+                  : [];
+              return (
+                <div
+                  key={card.key}
+                  className={`flow__card${card.framed ? ' is-framed' : ''}${cardDrag?.key === card.key ? ' is-dragging' : ''}`}
+                  style={{ left: pos.x, top: pos.y, width: card.w, height: card.h }}
+                >
+                  {card.framed && (
+                    <div className="flow__card-header" data-card-handle={props.onMoveCard ? card.key : undefined}>
+                      {props.onMoveCard && (
+                        <span className="flow__grip" aria-hidden="true">
+                          ⠿
+                        </span>
+                      )}
+                      <b>{card.title}</b>
+                    </div>
+                  )}
+                  <div className="flow__card-body" style={{ top: header, width: l.width, height: l.height }}>
+                    <svg className="flow__edges" width={l.width} height={l.height} aria-hidden="true">
+                      <defs>
+                        <marker id={`flow-arrow-${card.key}`} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                          <path d="M0,0 L10,5 L0,10 z" className="flow__arrowhead" />
+                        </marker>
+                      </defs>
+                      {l.edges.map((e, i) => (
+                        <polyline key={i} points={e.points.map(([x, y]) => `${x},${y}`).join(' ')} markerEnd={e.arrow ? `url(#flow-arrow-${card.key})` : undefined} />
+                      ))}
+                    </svg>
 
-            {layout.labels.map((l, i) => (
-              <span key={i} className={`flow__label flow__label--${l.tone}${isTaken(l) ? ' is-taken' : ''}`} style={{ left: l.x, top: l.y }}>
-                {l.text}
-              </span>
-            ))}
+                    {l.labels.map((lb, i) => (
+                      <span key={i} className={`flow__label flow__label--${lb.tone}${isTaken(lb) ? ' is-taken' : ''}`} style={{ left: lb.x, top: lb.y }}>
+                        {lb.text}
+                      </span>
+                    ))}
 
-            {layout.nodes.map((n) => (
-              <Node
-                key={n.key}
-                node={n}
-                selected={n.stmtId !== null && n.stmtId === selectedId}
-                error={n.stmtId !== null && errorIds.has(n.stmtId)}
-                active={n.key === activeKey ? activeTone : null}
-                actionLabel={actionLabel}
-                onSelect={onSelectBlock}
-              />
-            ))}
+                    {l.nodes.map((n) => (
+                      <Node
+                        key={n.key}
+                        node={n}
+                        selected={n.stmtId !== null && n.stmtId === selectedId}
+                        error={n.stmtId !== null && errorIds.has(n.stmtId)}
+                        active={n.key === activeKey ? activeTone : null}
+                        lifted={drag?.stmtId === n.stmtId}
+                        actionLabel={actionLabel}
+                        draggable={!!onDropBlock}
+                        onSelect={onSelectBlock}
+                      />
+                    ))}
 
-            {onInsert && layout.inserts.filter((ins) => !insertFilter || insertFilter(ins.at)).map((ins) => (
-              <button
-                key={ins.key}
-                type="button"
-                className="flow__insert"
-                style={{ left: ins.x, top: ins.y }}
-                aria-label={moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}
-                onClick={() => onInsert(ins.at)}
-              >
-                <span className="flow__insert-dot">
-                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M6 1.5v9M1.5 6h9" />
-                  </svg>
-                </span>
-              </button>
-            ))}
+                    {showInserts &&
+                      inserts.map((ins) => (
+                        <button
+                          key={ins.key}
+                          type="button"
+                          className={`flow__insert${drag?.target?.key === ins.key ? ' is-magnet' : ''}`}
+                          style={{ left: ins.x, top: ins.y }}
+                          aria-label={moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}
+                          tabIndex={drag ? -1 : undefined}
+                          onClick={() => onInsert?.(ins.at)}
+                        >
+                          <span className="flow__insert-dot">
+                            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                              <path d="M6 1.5v9M1.5 6h9" />
+                            </svg>
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
 
+      {drag && (
+        <div className={`flow__ghost${drag.target ? ' has-target' : ''}`} style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          {drag.label}
+        </div>
+      )}
+      {drag && (
+        <p className="flow__drag-hint" role="status">
+          {drag.target ? 'Solte para encaixar aqui' : 'Leve até um “+” para encaixar (ou solte fora para cancelar)'}
+        </p>
+      )}
+
       <div className="flow__zoom" role="group" aria-label="Zoom do fluxograma">
+        {onArrange && workspace.cards.length > 1 && (
+          <button type="button" className="flow__arrange" onClick={onArrange}>
+            Organizar
+          </button>
+        )}
         <button type="button" aria-label="Diminuir zoom" onClick={() => zoomTo(scaleRef.current / 1.25)} disabled={scale <= MIN_SCALE}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
         </button>
@@ -267,13 +564,17 @@ interface NodeProps {
   selected: boolean;
   error: boolean;
   active: ActiveTone | null;
+  /** Bloco que está sendo arrastado (fica apagadinho no lugar de origem). */
+  lifted: boolean;
   actionLabel: string;
+  draggable: boolean;
   onSelect?(id: string): void;
 }
 
-function Node({ node: n, selected, error, active, actionLabel, onSelect }: NodeProps) {
+function Node({ node: n, selected, error, active, lifted, actionLabel, draggable, onSelect }: NodeProps) {
   const style: CSSProperties = { left: n.x, top: n.y, width: n.w, height: n.h };
-  const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}${active ? ` is-active is-active--${active}` : ''}`;
+  const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}${active ? ` is-active is-active--${active}` : ''}${lifted ? ' is-lifted' : ''}`;
+  const dragAttr = draggable && n.stmtId ? { 'data-drag-stmt': n.stmtId } : {};
   const content = (
     <>
       <Shape shape={n.shape} w={n.w} h={n.h} />
@@ -290,7 +591,7 @@ function Node({ node: n, selected, error, active, actionLabel, onSelect }: NodeP
   );
   if (n.stmtId === null || !onSelect) {
     return (
-      <div className={cls} style={style} aria-current={active ? 'step' : undefined}>
+      <div className={cls} style={style} aria-current={active ? 'step' : undefined} {...dragAttr}>
         {content}
       </div>
     );
@@ -298,7 +599,7 @@ function Node({ node: n, selected, error, active, actionLabel, onSelect }: NodeP
   const id = n.stmtId;
   const label = [n.title, n.code, n.sub].filter(Boolean).join(' ') + (error ? ' (tem um problema)' : '');
   return (
-    <button type="button" className={cls} style={style} aria-label={`${actionLabel}: ${label}`} onClick={() => onSelect(id)}>
+    <button type="button" className={cls} style={style} aria-label={`${actionLabel}: ${label}`} onClick={() => onSelect(id)} {...dragAttr}>
       {content}
     </button>
   );

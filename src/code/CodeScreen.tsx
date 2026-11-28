@@ -3,7 +3,7 @@ import type { Program } from '../core/ast';
 import { LANGUAGE_LABEL, codeText, generateCode, type CodeLanguage } from '../core/codegen';
 import { validateProgram } from '../core/validate';
 import { FlowChart } from '../flow/FlowChart';
-import { layoutProgram } from '../flow/layout';
+import { layoutWorkspace } from '../flow/layout';
 import { ProgramsButton } from '../programs/ProgramsButton';
 import './code.css';
 
@@ -30,7 +30,7 @@ type CopyState = 'idle' | 'ok' | 'fail';
  * destaca as linhas dele; tocar numa linha destaca o bloco.
  */
 export function CodeScreen({ program, language, onLanguage, runningKey, onGoToRun, onGoToEditor, onOpenList }: Props) {
-  const layout = useMemo(() => layoutProgram(program), [program]);
+  const workspace = useMemo(() => layoutWorkspace(program), [program]);
   const issues = useMemo(() => validateProgram(program), [program]);
   const code = useMemo(() => generateCode(language, program), [language, program]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function CodeScreen({ program, language, onLanguage, runningKey, onGoToRu
       </header>
 
       <div className="code-screen__flow">
-        <FlowChart layout={layout} activeKey={selected} actionLabel="Ver no código" onSelectBlock={(id) => select(id, 'flow')} />
+        <FlowChart workspace={workspace} activeKey={selected} actionLabel="Ver no código" onSelectBlock={(id) => select(id, 'flow')} />
       </div>
 
       <section className="code-screen__panel" aria-label={`Código em ${LANGUAGE_LABEL[language]}`}>

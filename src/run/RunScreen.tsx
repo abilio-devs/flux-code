@@ -3,7 +3,7 @@ import type { Program } from '../core/ast';
 import { Execution } from '../core/interpreter';
 import { validateProgram } from '../core/validate';
 import { FlowChart, type ActiveTone } from '../flow/FlowChart';
-import { layoutProgram } from '../flow/layout';
+import { layoutWorkspace } from '../flow/layout';
 import { ConsoleView } from './ConsoleView';
 import { InputPanel } from './InputPanel';
 import { TraceTable } from './TraceTable';
@@ -35,7 +35,7 @@ interface Props {
 /** Tela "Executar": fluxograma com o bloco atual, explicação do passo, console e teste de mesa. */
 export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setSpeed, onGoToEditor, onOpenList }: Props) {
   const issues = useMemo(() => validateProgram(program), [program]);
-  const layout = useMemo(() => layoutProgram(program), [program]);
+  const workspace = useMemo(() => layoutWorkspace(program), [program]);
   // A Execution muda por dentro; `version` só serve para redesenhar a tela.
   const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
@@ -134,7 +134,7 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
       <TopBar title={program.name} onOpenList={onOpenList} />
 
       <div className="run__flow">
-        <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} activeBranch={exec.status === 'error' ? undefined : exec.current?.branch} activeCase={exec.status === 'error' ? undefined : exec.current?.caseIndex} />
+        <FlowChart workspace={workspace} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} activeBranch={exec.status === 'error' ? undefined : exec.current?.branch} activeCase={exec.status === 'error' ? undefined : exec.current?.caseIndex} />
       </div>
 
       <section className={`run__explain run__explain--${exec.status}`} aria-live="polite" aria-label="O que aconteceu neste passo">

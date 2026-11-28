@@ -6,7 +6,7 @@
  * ponto de entrada/saída horizontal `cx` (a linha entra por cima e sai por
  * baixo nesse x). Sequências alinham as caixas pelo `cx`.
  */
-import type { DoWhileStmt, Expr, ForStmt, IfStmt, Program, Statement, SwitchStmt, WhileStmt } from '../core/ast';
+import { snapToGrid, type CardPos, type DoWhileStmt, type Expr, type ForStmt, type IfStmt, type Program, type Statement, type SwitchStmt, type WhileStmt } from '../core/ast';
 import type { InsertAt, ListRef } from '../core/edit';
 import { formatExpr } from '../core/format';
 import { varLookup, type VarLookup } from '../core/typecheck';
@@ -411,4 +411,67 @@ export function layoutProgram(program: Program): FlowLayout {
   out.nodes.push(terminal('fim', 'Fim', fimY));
   out.height = fimY + SIZE.terminalH + SIZE.padding;
   return { width: out.width, height: out.height, nodes: out.nodes, edges: out.edges, labels: out.labels, inserts: out.inserts };
+}
+
+// ---------------------------------------------------------------------------
+// Área de trabalho: cartões (programa principal e, depois, as funções)
+// ---------------------------------------------------------------------------
+
+/** Altura do cabeçalho do cartão (onde se pega para arrastar). */
+export const CARD_HEADER = 40;
+/** Espaço entre cartões quando o app arruma sozinho. */
+export const CARD_GAP = 48;
+
+export interface WorkspaceCard {
+  /** `main` ou o id da função. */
+  key: string;
+  title: string;
+  /** Canto de cima à esquerda do cartão, na área de trabalho. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Desenho do cartão, em coordenadas do próprio cartão (abaixo do cabeçalho). */
+  layout: FlowLayout;
+  /** Com moldura e cabeçalho (só quando há mais de um cartão). */
+  framed: boolean;
+}
+
+export interface Workspace {
+  width: number;
+  height: number;
+  cards: WorkspaceCard[];
+}
+
+export interface CardSource {
+  key: string;
+  title: string;
+  layout: FlowLayout;
+}
+
+/**
+ * Posiciona os cartões. Quem não tem posição salva vai para a direita do
+ * anterior, alinhado na grade. Sobra espaço à direita e embaixo para arrastar.
+ */
+export function arrangeCards(sources: CardSource[], saved: Record<string, CardPos> = {}): Workspace {
+  const framed = sources.length > 1;
+  const header = framed ? CARD_HEADER : 0;
+  let nextX = 0;
+  const cards = sources.map((s): WorkspaceCard => {
+    const pos = saved[s.key] ?? { x: nextX, y: 0 };
+    const card = { key: s.key, title: s.title, x: snapToGrid(pos.x), y: snapToGrid(pos.y), w: s.layout.width, h: s.layout.height + header, layout: s.layout, framed };
+    nextX = snapToGrid(Math.max(nextX, card.x + card.w + CARD_GAP));
+    return card;
+  });
+  const room = framed ? 320 : 0;
+  return {
+    width: Math.max(...cards.map((c) => c.x + c.w)) + room,
+    height: Math.max(...cards.map((c) => c.y + c.h)) + room,
+    cards,
+  };
+}
+
+/** A área de trabalho do programa (por enquanto, só o cartão do programa principal). */
+export function layoutWorkspace(program: Program): Workspace {
+  return arrangeCards([{ key: 'main', title: 'Programa principal', layout: layoutProgram(program) }], program.cards);
 }

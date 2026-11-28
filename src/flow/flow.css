@@ -319,7 +319,8 @@ button.flow__node:focus-visible {
 }
 
 /* ---- Modo "mover bloco": os "+" possíveis ficam laranja e maiores ---- */
-.flow--moving .flow__insert-dot {
+.flow--moving .flow__insert-dot,
+.flow--dragging .flow__insert-dot {
   width: 28px;
   height: 28px;
   border-radius: 14px;
@@ -327,7 +328,8 @@ button.flow__node:focus-visible {
   background: var(--run-bg);
 }
 
-.flow--moving .flow__insert-dot path {
+.flow--moving .flow__insert-dot path,
+.flow--dragging .flow__insert-dot path {
   stroke: var(--run-stroke);
 }
 
@@ -344,4 +346,140 @@ button.flow__node:focus-visible {
 /* Espaço em cima para a faixa "Toque no + ..." não cobrir o primeiro "+". */
 .flow--moving .flow__sizer {
   margin-top: 76px;
+}
+
+/* ---- Cartões da área de trabalho ---- */
+.flow__card {
+  position: absolute;
+}
+
+.flow__card.is-framed {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 4px rgba(20, 24, 33, 0.08);
+}
+
+.flow__card.is-dragging {
+  box-shadow: 0 12px 32px rgba(20, 24, 33, 0.25);
+  z-index: 2;
+}
+
+.flow__card-header {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.flow__card-header[data-card-handle] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.flow__card.is-dragging .flow__card-header {
+  cursor: grabbing;
+  background: var(--run-bg);
+}
+
+.flow__grip {
+  color: var(--ink-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.flow__card-body {
+  position: absolute;
+  left: 0;
+}
+
+/* Fundo quadriculado (a grade onde os cartões grudam) quando há cartões. */
+.flow__canvas:has(.flow__card.is-framed) {
+  background-image: radial-gradient(circle, #cfd4dc 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* ---- Arrastar bloco ---- */
+.flow__node[data-drag-stmt] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.flow__node.is-lifted {
+  opacity: 0.35;
+}
+
+.flow__insert.is-magnet .flow__insert-dot {
+  transform: scale(1.5);
+  background: var(--run-stroke);
+  border-color: var(--run-stroke);
+  box-shadow: 0 0 0 6px var(--run-glow);
+}
+
+.flow__insert.is-magnet path {
+  stroke: #ffffff;
+}
+
+.flow__ghost {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -130%);
+  max-width: 240px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-code);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 10px 28px rgba(20, 24, 33, 0.3);
+  pointer-events: none;
+}
+
+.flow__ghost.has-target {
+  border-color: var(--run-stroke);
+}
+
+.flow__drag-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.flow--dragging .flow__viewport {
+  touch-action: none;
+}
+
+.flow__arrange {
+  padding: 0 12px !important;
+  font-size: 13px;
+  font-weight: 600;
+  border-right: 1px solid var(--border) !important;
 }

@@ -2,7 +2,7 @@
  * Programas de teste para a equivalência: cobrem sequência, decisão,
  * repetição e as armadilhas da CLAUDE.md §6. Cada caso tem as entradas do Leia.
  */
-import type { BinaryOp, DataType, Expr, Program, Statement, Variable } from '../src/core/ast';
+import type { BinaryOp, DataType, Expr, FunctionDef, Program, Statement, Variable } from '../src/core/ast';
 import { EXAMPLES, mediaDasNotas } from '../src/core/examples';
 
 export interface Case {
@@ -49,7 +49,12 @@ const atribPos = (varId: string, indices: Expr[], value: Expr): Statement => ({ 
 const leiaPos = (varId: string, indices: Expr[], prompt?: string): Statement =>
   prompt ? { kind: 'read', id: id(), varId, indices, prompt } : { kind: 'read', id: id(), varId, indices };
 const variavel = (name: string, type: DataType): Variable => ({ id: name, name, type });
-const prog = (name: string, variables: Variable[], body: Statement[]): Program => ({ version: 1, name, variables, body });
+const prog = (name: string, variables: Variable[], body: Statement[], functions?: FunctionDef[]): Program =>
+  functions ? { version: 2, name, variables, body, functions } : { version: 1, name, variables, body };
+const funcao = (id: string, returnType: DataType | null, params: Variable[], locals: Variable[], body: Statement[]): FunctionDef => ({ id, name: id, returnType, params, locals, body });
+const chama = (fnId: string, ...args: Expr[]): Expr => ({ kind: 'call', fnId, args });
+const chamar = (fnId: string, ...args: Expr[]): Statement => ({ kind: 'call', id: id(), fnId, args });
+const retorne = (value?: Expr): Statement => (value ? { kind: 'return', id: id(), value } : { kind: 'return', id: id() });
 
 export const CASES: Case[] = [
   { name: 'média aprovada', program: mediaDasNotas, inputs: ['7', '8'] },
@@ -267,6 +272,69 @@ export const CASES: Case[] = [
         para('c', int(0), int(3), 1, [atribPos('m', [v('l'), v('c')], op('+', pos('m', v('l'), v('c')), int(1))), atrib('soma', op('+', v('soma'), pos('m', v('l'), v('c'))))]),
         escreva(txt('Linha '), v('l'), txt(': '), v('soma')),
       ]),
+    ]),
+    inputs: [],
+  },  {
+    name: 'função que devolve a média',
+    program: prog('Função média', [variavel('n1', 'real'), variavel('n2', 'real')], [
+      leia('n1', 'Nota 1: '),
+      leia('n2', 'Nota 2: '),
+      escreva(txt('Média: '), chama('media', v('n1'), v('n2'))),
+      se(op('>=', chama('media', v('n1'), v('n2')), int(7)), [escreva(txt('Aprovado'))], [escreva(txt('Reprovado'))]),
+    ], [funcao('media', 'real', [variavel('a', 'real'), variavel('b', 'real')], [], [retorne(op('/', grp(op('+', v('a'), v('b'))), int(2)))])]),
+    inputs: ['6', '9'],
+  },
+  {
+    name: 'procedimento que desenha uma linha',
+    program: prog('Linhas', [variavel('k', 'inteiro')], [
+      chamar('linha', int(3)),
+      para('k', int(1), int(3), 1, [chamar('linha', op('*', v('k'), int(2)))]),
+    ], [funcao('linha', null, [variavel('n', 'inteiro')], [variavel('j', 'inteiro')], [
+      para('j', int(1), v('n'), 1, [escrevaJunto(txt('*'))]),
+      escreva(txt('')),
+    ])]),
+    inputs: [],
+  },
+  {
+    name: 'recursão: fatorial',
+    program: prog('Recursão', [variavel('x', 'inteiro')], [
+      leia('x', 'n = '),
+      escreva(v('x'), txt('! = '), chama('fat', v('x'))),
+    ], [funcao('fat', 'inteiro', [variavel('m', 'inteiro')], [], [
+      se(op('<=', v('m'), int(1)), [retorne(int(1))]),
+      retorne(op('*', v('m'), chama('fat', op('-', v('m'), int(1))))),
+    ])]),
+    inputs: ['6'],
+  },
+  {
+    name: 'vetor como parâmetro (por referência)',
+    program: prog('Vetor param', [vetor('vals', 'inteiro', 4), variavel('i', 'inteiro')], [
+      para('i', int(0), int(3), 1, [atribPos('vals', [v('i')], op('+', v('i'), int(1)))]),
+      chamar('dobra', v('vals'), int(4)),
+      escreva(txt('Soma: '), chama('soma', v('vals'), int(4))),
+    ], [
+      funcao('dobra', null, [{ id: 'dv', name: 'dv', type: 'inteiro', dims: [0] }, variavel('dn', 'inteiro')], [variavel('dk', 'inteiro')], [
+        para('dk', int(0), op('-', v('dn'), int(1)), 1, [atribPos('dv', [v('dk')], op('*', pos('dv', v('dk')), int(2)))]),
+      ]),
+      funcao('soma', 'inteiro', [{ id: 'sv', name: 'sv', type: 'inteiro', dims: [0] }, variavel('sn', 'inteiro')], [variavel('sk', 'inteiro'), variavel('total', 'inteiro')], [
+        atrib('total', int(0)),
+        para('sk', int(0), op('-', v('sn'), int(1)), 1, [atrib('total', op('+', v('total'), pos('sv', v('sk'))))]),
+        retorne(v('total')),
+      ]),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'função lógica, "e" que para antes e função chamando função',
+    program: prog('Lógica com função', [variavel('n', 'inteiro')], [
+      para('n', int(0), int(5), 1, [
+        se(op('e', op('!=', v('n'), int(0)), chama('ehPar', op('/', int(12), v('n')))), [escreva(v('n'), txt(' divide 12 em pedaços pares'))]),
+      ]),
+      escreva(txt('quadradoMais1(4) = '), chama('quadMais1', int(4))),
+    ], [
+      funcao('ehPar', 'logico', [variavel('q', 'inteiro')], [], [retorne(op('==', op('%', v('q'), int(2)), int(0)))]),
+      funcao('quad', 'inteiro', [variavel('z', 'inteiro')], [], [retorne(op('*', v('z'), v('z')))]),
+      funcao('quadMais1', 'inteiro', [variavel('w', 'inteiro')], [], [retorne(op('+', chama('quad', v('w')), int(1)))]),
     ]),
     inputs: [],
   },  // Os exemplos da tela Meus programas também precisam dar a mesma saída.

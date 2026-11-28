@@ -8,14 +8,14 @@ import { literalValue } from '../core/values';
  */
 export function TraceTable({ exec, version }: { exec: Execution; version: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const vars = exec.program.variables;
+  const columns = exec.columns;
 
   useEffect(() => {
     const el = ref.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [version, exec]);
 
-  if (vars.length === 0) {
+  if (columns.length === 0) {
     return (
       <div className="trace" ref={ref}>
         <p className="console__note">Este programa não tem variáveis.</p>
@@ -35,10 +35,10 @@ export function TraceTable({ exec, version }: { exec: Execution; version: number
             <th scope="col" className="trace__block">
               Bloco
             </th>
-            {vars.map((v) => (
-              <th key={v.id} scope="col">
+            {columns.map(({ variable: v, scope }) => (
+              <th key={v.id} scope="col" className={scope ? 'trace__fn-col' : undefined}>
                 <code>{v.name}</code>
-                <span className="trace__type">{v.type}</span>
+                <span className="trace__type">{scope ? `em ${scope}` : v.type}</span>
               </th>
             ))}
           </tr>
@@ -51,7 +51,7 @@ export function TraceTable({ exec, version }: { exec: Execution; version: number
                 <td className="trace__n">{row.n}</td>
                 <td className="trace__block">{row.label}</td>
                 {row.values.map((val, i) => (
-                  <td key={vars[i]!.id} className={i === row.changedIndex && !isArrayCell(val) ? 'is-changed' : undefined}>
+                  <td key={columns[i]!.variable.id} className={i === row.changedIndex && !isArrayCell(val) ? 'is-changed' : undefined}>
                     {isArrayCell(val) ? <ArrayBoxes cell={val} changed={i === row.changedIndex ? row.changedCell : undefined} /> : val ? literalValue(val) : '—'}
                   </td>
                 ))}

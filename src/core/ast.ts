@@ -49,6 +49,8 @@ export type Expr =
   | { kind: 'var'; varId: string }
   /** Posição de vetor (`v[i]`) ou matriz (`m[i][j]`). */
   | { kind: 'index'; varId: string; indices: Expr[] }
+  /** Chamada de função que devolve valor: `media(n1, n2)`. */
+  | { kind: 'call'; fnId: string; args: Expr[] }
   | { kind: 'unary'; op: UnaryOp; operand: Expr }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr }
   /** Parênteses que o aluno colocou. Mantidos para o código gerado ficar igual ao que ele montou. */
@@ -163,7 +165,50 @@ export interface CommentStmt {
   text: string;
 }
 
-export type Statement = ReadStmt | WriteStmt | AssignStmt | IfStmt | WhileStmt | ForStmt | DoWhileStmt | SwitchStmt | BreakStmt | CommentStmt;
+/** Chamar uma função (normalmente uma "vazio", que não devolve valor). */
+export interface CallStmt {
+  kind: 'call';
+  id: string;
+  fnId: string;
+  args: Expr[];
+}
+
+/** `retorne` (com valor, nas funções que devolvem; sem valor, nas "vazio"). */
+export interface ReturnStmt {
+  kind: 'return';
+  id: string;
+  value?: Expr;
+}
+
+export type Statement =
+  | ReadStmt
+  | WriteStmt
+  | AssignStmt
+  | IfStmt
+  | WhileStmt
+  | ForStmt
+  | DoWhileStmt
+  | SwitchStmt
+  | BreakStmt
+  | CommentStmt
+  | CallStmt
+  | ReturnStmt;
+
+/**
+ * Função (Fase 10). Cada função só enxerga os parâmetros e as variáveis dela,
+ * além das constantes (decisão de 2026-11-27: ensina a passar parâmetros).
+ */
+export interface FunctionDef {
+  id: string;
+  name: string;
+  /** null = "vazio" (não devolve valor). */
+  returnType: DataType | null;
+  /** Parâmetros. Vetor como parâmetro: `dims: [0]` (qualquer tamanho; vai por referência). */
+  params: Variable[];
+  /** Variáveis da função. */
+  locals: Variable[];
+  body: Statement[];
+}
 export type StatementKind = Statement['kind'];
 
 /** Posição de um cartão na área de trabalho (em px, já encaixada na grade). */
@@ -183,6 +228,29 @@ export interface Program {
   body: Statement[];
   /** Posição dos cartões na área de trabalho (`main` = programa principal). */
   cards?: Record<string, CardPos>;
+  /** Funções do aluno (cada uma é um cartão na área de trabalho). */
+  functions?: FunctionDef[];
+}
+
+/** Chave do cartão do programa principal. */
+export const MAIN = 'main';
+
+/** Todas as listas de blocos de topo: o programa principal e o corpo de cada função. */
+export function programBodies(program: Program): { owner: string; body: Statement[] }[] {
+  return [{ owner: MAIN, body: program.body }, ...(program.functions ?? []).map((f) => ({ owner: f.id, body: f.body }))];
+}
+
+/** Variáveis que um cartão enxerga: as dele e as constantes. */
+export function scopeVariables(program: Program, owner: string): Variable[] {
+  const consts = program.variables.filter((v) => v.constValue);
+  if (owner === MAIN) return program.variables;
+  const fn = program.functions?.find((f) => f.id === owner);
+  return fn ? [...consts, ...fn.params, ...fn.locals] : consts;
+}
+
+/** Todas as variáveis do programa (de todos os cartões). */
+export function allVariables(program: Program): Variable[] {
+  return [...program.variables, ...(program.functions ?? []).flatMap((f) => [...f.params, ...f.locals])];
 }
 
 /** Tamanho da grade da área de trabalho: os cartões "grudam" nela. */
@@ -240,6 +308,10 @@ export function statementExprs(stmt: Statement): Expr[] {
     case 'comment':
     case 'switch':
       return [];
+    case 'call':
+      return stmt.args;
+    case 'return':
+      return stmt.value ? [stmt.value] : [];
     case 'read':
       return stmt.indices ?? [];
     case 'write':
@@ -274,6 +346,9 @@ export function exprVarIds(expr: Expr, out: string[] = []): string[] {
     case 'index':
       out.push(expr.varId);
       for (const i of expr.indices) exprVarIds(i, out);
+      break;
+    case 'call':
+      for (const a of expr.args) exprVarIds(a, out);
       break;
     default:
       break;

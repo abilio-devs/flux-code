@@ -82,3 +82,27 @@ describe('backup', () => {
     expect(decodeBackup('[]')).toBeNull();
   });
 });
+
+describe('link com funções (formato 2)', () => {
+  it('ida e volta mantém funções, parâmetros vetor, chamadas e cartões', async () => {
+    const p = {
+      version: 2 as const,
+      name: 'com função',
+      variables: [{ id: 'x', name: 'x', type: 'inteiro' as const }, { id: 'v', name: 'v', type: 'inteiro' as const, dims: [3] }],
+      body: [
+        { kind: 'assign' as const, id: 'a', varId: 'x', value: { kind: 'call' as const, fnId: 'f', args: [{ kind: 'var' as const, varId: 'v' }] } },
+        { kind: 'call' as const, id: 'c', fnId: 'g', args: [] },
+      ],
+      functions: [
+        { id: 'f', name: 'primeiro', returnType: 'inteiro' as const, params: [{ id: 'p', name: 'p', type: 'inteiro' as const, dims: [0] }], locals: [], body: [{ kind: 'return' as const, id: 'r', value: { kind: 'index' as const, varId: 'p', indices: [{ kind: 'int' as const, value: 0 }] } }] },
+        { id: 'g', name: 'oi', returnType: null, params: [], locals: [], body: [{ kind: 'return' as const, id: 'r2' }] },
+      ],
+      cards: { main: { x: 0, y: 0 }, g: { x: 480, y: 96 } },
+    };
+    const back = await decodeProgram(await encodeProgram(p));
+    expect(back).not.toBeNull();
+    expect(codeText(generatePortugol(back!))).toBe(codeText(generatePortugol(p)));
+    const gId = back!.functions![1]!.id;
+    expect(back!.cards).toEqual({ main: { x: 0, y: 0 }, [gId]: { x: 480, y: 96 } });
+  });
+});

@@ -2,13 +2,15 @@
  * Validação do programa inteiro. Roda a cada edição; cada problema aponta
  * para o bloco (`blockId`) ou a variável (`varId`) que o aluno precisa corrigir.
  */
-import { childLists, exprVarIds, isLoop, walkStatements, type Expr, type Program, type Statement, type Variable } from './ast';
+import { allVariables, childLists, exprVarIds, isLoop, scopeVariables, walkStatements, type Expr, type FunctionDef, type Program, type Statement, type Variable } from './ast';
 import { checkVariableName } from './names';
-import { TYPE_LABEL, assignMessage, canAssign, inferType, varLookup, type VarLookup } from './typecheck';
+import { TYPE_LABEL, argIssue, assignMessage, canAssign, inferType, varLookup, type VarLookup } from './typecheck';
 
 export interface Issue {
   blockId?: string;
   varId?: string;
+  /** Problema da função (nome, parâmetros, falta de Retorne). */
+  fnId?: string;
   message: string;
 }
 
@@ -16,11 +18,12 @@ const MISSING_VAR = 'Este bloco usa uma variável que foi apagada. Escolha outra
 
 export function validateProgram(program: Program): Issue[] {
   const issues: Issue[] = [];
+  const functions = program.functions ?? [];
   for (const v of program.variables) {
     const problem = checkVariableName(v.name, program.variables, v.id);
     if (problem) issues.push({ varId: v.id, message: problem.message });
   }
-  const vars = varLookup(program.variables);
+  const vars = varLookup(program.variables, functions);
   for (const v of program.variables) {
     if (!v.dims) continue;
     const bad = v.dims.some((d) => !Number.isInteger(d) || d < 1) || v.dims.length > 2;
@@ -35,10 +38,40 @@ export function validateProgram(program: Program): Issue[] {
     else if (!canAssign(v.type, r.type)) issues.push({ varId: v.id, message: assignMessage(v.name, v.type, r.type) });
   }
   for (const stmt of walkStatements(program.body)) {
-    for (const message of checkStatement(stmt, vars)) issues.push({ blockId: stmt.id, message });
+    for (const message of checkStatement(stmt, vars, null)) issues.push({ blockId: stmt.id, message });
   }
   checkBreaks(program.body, 'none', issues);
+  for (const fn of functions) checkFunction(program, fn, issues);
   return issues;
+}
+
+/** Nome, parâmetros, variáveis e blocos de uma função. */
+function checkFunction(program: Program, fn: FunctionDef, issues: Issue[]): void {
+  const functions = program.functions ?? [];
+  // O nome da função não pode repetir outra função nem nenhuma variável (no Python, uma esconderia a outra).
+  const others: Variable[] = [
+    ...functions.filter((f) => f.id !== fn.id).map((f) => ({ id: f.id, name: f.name, type: 'inteiro' as const })),
+    ...allVariables(program),
+  ];
+  const nameIssue = checkVariableName(fn.name, others, fn.id);
+  if (nameIssue) issues.push({ fnId: fn.id, message: `Função: ${nameIssue.message}` });
+  const own = [...fn.params, ...fn.locals];
+  const consts = program.variables.filter((v) => v.constValue);
+  for (const v of own) {
+    const problem = checkVariableName(v.name, [...own, ...consts], v.id);
+    if (problem) issues.push({ ...(fn.params.includes(v) ? { fnId: fn.id } : { varId: v.id }), message: problem.message });
+  }
+  for (const p of fn.params) {
+    if (p.dims && p.dims.length > 1) issues.push({ fnId: fn.id, message: `O parâmetro “${p.name}” é uma matriz: por enquanto, parâmetro só pode ser vetor.` });
+  }
+  const vars = varLookup(scopeVariables(program, fn.id), functions);
+  for (const stmt of walkStatements(fn.body)) {
+    for (const message of checkStatement(stmt, vars, fn)) issues.push({ blockId: stmt.id, message });
+  }
+  checkBreaks(fn.body, 'none', issues);
+  if (fn.returnType && ![...walkStatements(fn.body)].some((s) => s.kind === 'return')) {
+    issues.push({ fnId: fn.id, message: `A função ${fn.name} devolve ${TYPE_LABEL[fn.returnType]}: coloque um bloco Retorne nela.` });
+  }
 }
 
 /**
@@ -59,7 +92,7 @@ function checkBreaks(list: Statement[], inside: 'none' | 'loop' | 'switch', issu
 }
 
 /** Problemas de um bloco só (sem olhar os blocos de dentro dele). */
-export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
+export function checkStatement(stmt: Statement, vars: VarLookup, fn: FunctionDef | null = null): string[] {
   const msgs: string[] = [];
   switch (stmt.kind) {
     case 'read':
@@ -70,6 +103,37 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
     case 'break':
     case 'comment':
       break;
+    case 'call': {
+      const target = vars.fns?.get(stmt.fnId);
+      if (!target) {
+        msgs.push('Este bloco chama uma função que foi apagada. Escolha outra.');
+        break;
+      }
+      if (stmt.args.length !== target.params.length) msgs.push(`A função ${target.name} precisa de ${target.params.length} ${target.params.length === 1 ? 'valor' : 'valores'}.`);
+      stmt.args.forEach((a, i) => {
+        const issue = argIssue(target, i, a, vars);
+        if (issue) msgs.push(issue);
+      });
+      break;
+    }
+    case 'return': {
+      if (!fn) {
+        msgs.push('O Retorne só funciona dentro de uma função.');
+        break;
+      }
+      if (!fn.returnType) {
+        if (stmt.value) msgs.push(`A função ${fn.name} é “vazio”: o Retorne dela não leva valor.`);
+        break;
+      }
+      if (!stmt.value) {
+        msgs.push(`A função ${fn.name} precisa devolver ${TYPE_LABEL[fn.returnType]}: escolha o valor do Retorne.`);
+        break;
+      }
+      const r = inferType(stmt.value, vars);
+      if (!r.ok) msgs.push(r.message);
+      else if (!canAssign(fn.returnType, r.type)) msgs.push(`A função ${fn.name} devolve ${TYPE_LABEL[fn.returnType]}, mas este Retorne dá ${TYPE_LABEL[r.type]}.`);
+      break;
+    }
     case 'switch': {
       const v = vars.get(stmt.varId);
       if (!v) {

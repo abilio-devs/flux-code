@@ -6,7 +6,7 @@
  * ponto de entrada/saída horizontal `cx` (a linha entra por cima e sai por
  * baixo nesse x). Sequências alinham as caixas pelo `cx`.
  */
-import { snapToGrid, type CardPos, type DoWhileStmt, type Expr, type ForStmt, type IfStmt, type Program, type Statement, type SwitchStmt, type WhileStmt } from '../core/ast';
+import { MAIN, scopeVariables, snapToGrid, type CardPos, type FunctionDef, type DoWhileStmt, type Expr, type ForStmt, type IfStmt, type Program, type Statement, type SwitchStmt, type WhileStmt } from '../core/ast';
 import type { InsertAt, ListRef } from '../core/edit';
 import { formatExpr } from '../core/format';
 import { varLookup, type VarLookup } from '../core/typecheck';
@@ -131,6 +131,10 @@ export function nodeText(stmt: Statement, vars: VarLookup): NodeText {
       return { shape: 'stop', title: 'Pare', code: '', sub: 'sai da repetição' };
     case 'comment':
       return { shape: 'note', title: '', code: '', sub: stmt.text };
+    case 'call':
+      return { shape: 'process', title: 'chama', code: `${vars.fns?.get(stmt.fnId)?.name ?? '???'}(${stmt.args.map(fx).join(', ')})`, sub: '' };
+    case 'return':
+      return { shape: 'terminal', title: 'retorne', code: stmt.value ? fx(stmt.value) : '', sub: '' };
   }
 }
 
@@ -384,35 +388,68 @@ function layoutSwitch(stmt: SwitchStmt, ctx: Ctx): Box {
   return box;
 }
 
-/** Layout completo: Início, os blocos do programa e Fim. */
-export function layoutProgram(program: Program): FlowLayout {
-  const ctx: Ctx = { vars: varLookup(program.variables) };
-  const seq = layoutSequence(program.body, { parentId: null, branch: 'body' }, ctx, true);
-  const half = SIZE.terminalW / 2;
+interface BodyOptions {
+  root: ListRef;
+  startKey: string;
+  startTitle: string;
+  startCode?: string;
+  endKey: string;
+}
+
+/** Um cartão: Início (ou o nome da função), os blocos e Fim. */
+function layoutBody(body: Statement[], vars: VarLookup, o: BodyOptions): FlowLayout {
+  const ctx: Ctx = { vars };
+  const seq = layoutSequence(body, o.root, ctx, true);
+  // O Início de uma função mostra o nome e os parâmetros: fica mais largo.
+  const startW = clamp(textWidth(o.startTitle, o.startCode ?? '') + 40, SIZE.terminalW, 300);
+  const half = Math.max(SIZE.terminalW, startW) / 2;
   const left = Math.max(half, seq.cx);
   const right = Math.max(half, seq.width - seq.cx);
   const cx = SIZE.padding + left;
   const out = emptyBox(cx + right + SIZE.padding, cx);
-  const terminal = (key: string, title: string, y: number): FlowNode => ({
+  const terminal = (key: string, title: string, code: string, y: number, w: number): FlowNode => ({
     key,
     stmtId: null,
     shape: 'terminal',
-    x: cx - half,
+    x: cx - w / 2,
     y,
-    w: SIZE.terminalW,
+    w,
     h: SIZE.terminalH,
     title,
-    code: '',
+    code,
     sub: '',
   });
-  out.nodes.push(terminal('inicio', 'Início', SIZE.padding));
+  out.nodes.push(terminal(o.startKey, o.startTitle, o.startCode ?? '', SIZE.padding, startW));
   place(out, seq, cx - seq.cx, SIZE.padding + SIZE.terminalH);
   const fimY = SIZE.padding + SIZE.terminalH + seq.height;
-  out.nodes.push(terminal('fim', 'Fim', fimY));
+  out.nodes.push(terminal(o.endKey, 'Fim', '', fimY, SIZE.terminalW));
   out.height = fimY + SIZE.terminalH + SIZE.padding;
   return { width: out.width, height: out.height, nodes: out.nodes, edges: out.edges, labels: out.labels, inserts: out.inserts };
 }
 
+/** Layout do programa principal: Início, os blocos e Fim. */
+export function layoutProgram(program: Program): FlowLayout {
+  const vars = varLookup(scopeVariables(program, MAIN), program.functions ?? []);
+  return layoutBody(program.body, vars, { root: { parentId: null, branch: 'body' }, startKey: 'inicio', startTitle: 'Início', endKey: 'fim' });
+}
+
+/** Assinatura da função: `media(a, b)` e o título do cartão `funcao real media(real a, real b)`. */
+export function functionSignature(fn: FunctionDef): { call: string; full: string } {
+  const params = fn.params.map((p) => `${p.type} ${p.name}${p.dims ? '[]' : ''}`).join(', ');
+  return { call: `${fn.name}(${fn.params.map((p) => p.name).join(', ')})`, full: `funcao ${fn.returnType ?? 'vazio'} ${fn.name}(${params})` };
+}
+
+/** Layout do cartão de uma função. */
+export function layoutFunction(program: Program, fn: FunctionDef): FlowLayout {
+  const vars = varLookup(scopeVariables(program, fn.id), program.functions ?? []);
+  return layoutBody(fn.body, vars, {
+    root: { parentId: fn.id, branch: 'fn' },
+    startKey: `${fn.id}:inicio`,
+    startTitle: 'função',
+    startCode: functionSignature(fn).call,
+    endKey: `${fn.id}:fim`,
+  });
+}
 // ---------------------------------------------------------------------------
 // Área de trabalho: cartões (programa principal e, depois, as funções)
 // ---------------------------------------------------------------------------
@@ -471,7 +508,13 @@ export function arrangeCards(sources: CardSource[], saved: Record<string, CardPo
   };
 }
 
-/** A área de trabalho do programa (por enquanto, só o cartão do programa principal). */
+/** A área de trabalho: o cartão do programa principal e um cartão por função. */
 export function layoutWorkspace(program: Program): Workspace {
-  return arrangeCards([{ key: 'main', title: 'Programa principal', layout: layoutProgram(program) }], program.cards);
+  return arrangeCards(
+    [
+      { key: MAIN, title: 'Programa principal', layout: layoutProgram(program) },
+      ...(program.functions ?? []).map((fn) => ({ key: fn.id, title: functionSignature(fn).full, layout: layoutFunction(program, fn) })),
+    ],
+    program.cards,
+  );
 }

@@ -1,8 +1,8 @@
 import { useId, useMemo, useState } from 'react';
-import { newId, type DataType, type Expr, type Program, type Statement, type StatementKind } from '../core/ast';
+import { newId, scopeVariables, type DataType, type Expr, type Program, type Statement, type StatementKind } from '../core/ast';
 import { countInside } from '../core/edit';
 import { formatExpr } from '../core/format';
-import { varLookup } from '../core/typecheck';
+import { TYPE_LABEL, varLookup } from '../core/typecheck';
 import { checkStatement } from '../core/validate';
 import { Shape } from '../flow/Shape';
 import { BLOCK_INFO, draftFromStatement, draftToStatement, emptyDraft, type Draft } from './blocks';
@@ -16,6 +16,8 @@ export type BlockEditorMode = { kind: 'new'; stmtKind: StatementKind } | { kind:
 
 interface Props {
   program: Program;
+  /** Cartão onde o bloco está: `main` ou o id da função (define as variáveis que ele enxerga). */
+  owner: string;
   mode: BlockEditorMode;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -30,7 +32,7 @@ interface Props {
 }
 
 type ExprField = 'value' | 'cond' | 'from' | 'to';
-type ExprTarget = { field: ExprField } | { field: 'part'; index: number } | { field: 'index'; index: number };
+type ExprTarget = { field: ExprField } | { field: 'part'; index: number } | { field: 'index'; index: number } | { field: 'arg'; index: number };
 
 const HINTS: Partial<Record<StatementKind, string>> = {
   if: 'Se a condição for verdadeira, o programa segue pelo caminho Sim. Se não, pelo Não.',
@@ -43,10 +45,13 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   comment: 'O comentário não executa: serve para explicar o seu raciocínio. Ele aparece no código gerado.',
 };
 
-export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose }: Props) {
+export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose }: Props) {
+  const scopeVars = useMemo(() => scopeVariables(program, owner), [program, owner]);
+  const functions = useMemo(() => program.functions ?? [], [program.functions]);
+  const fn = functions.find((f) => f.id === owner) ?? null;
   const kind = mode.kind === 'new' ? mode.stmtKind : mode.stmt.kind;
   const info = BLOCK_INFO[kind];
-  const [draft, setDraft] = useState<Draft>(() => (mode.kind === 'new' ? emptyDraft(kind, program.variables) : draftFromStatement(mode.stmt)));
+  const [draft, setDraft] = useState<Draft>(() => (mode.kind === 'new' ? emptyDraft(kind, scopeVars) : draftFromStatement(mode.stmt)));
   const [editing, setEditing] = useState<ExprTarget | null>(null);
   const [newVar, setNewVar] = useState<{ presetType?: DataType } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -55,10 +60,10 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
   const commentId = useId();
   const promptId = useId();
 
-  const vars = useMemo(() => varLookup(program.variables), [program.variables]);
+  const vars = useMemo(() => varLookup(scopeVars, functions), [scopeVars, functions]);
   const id = mode.kind === 'edit' ? mode.stmt.id : 'novo';
   const result = draftToStatement(draft, id, mode.kind === 'edit' ? mode.stmt : undefined);
-  const warnings = result.ok ? checkStatement(result.stmt, vars) : [];
+  const warnings = result.ok ? checkStatement(result.stmt, vars, fn) : [];
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const target = draft.varId ? vars.get(draft.varId) : undefined;
 
@@ -92,6 +97,10 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         const parts = draft.parts.slice();
         parts[editing.index] = expr;
         update({ parts });
+      } else if (editing.field === 'arg') {
+        const args = draft.args.slice();
+        args[editing.index] = expr;
+        update({ args });
       } else if (editing.field === 'index') {
         const indices = draft.indices.slice();
         indices[editing.index] = expr;
@@ -106,6 +115,15 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         initial = draft.parts[editing.index] ?? null;
         title = 'Valor para mostrar';
         break;
+      case 'arg': {
+        const callee = draft.fnId ? vars.fns?.get(draft.fnId) : undefined;
+        const p = callee?.params[editing.index];
+        initial = draft.args[editing.index] ?? null;
+        title = p ? `Valor de “${p.name}”` : 'Valor';
+        prefix = p ? `${p.name} =` : undefined;
+        expect = p ? { mode: 'assign', type: p.type, name: p.name } : undefined;
+        break;
+      }
       case 'index':
         initial = draft.indices[editing.index] ?? null;
         title = target?.dims?.length === 2 ? (editing.index === 0 ? 'Linha' : 'Coluna') : 'Posição no vetor';
@@ -114,6 +132,12 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         break;
       case 'value':
         initial = draft.value;
+        if (kind === 'return') {
+          title = 'Valor que a função devolve';
+          prefix = 'retorne';
+          expect = fn?.returnType ? { mode: 'assign', type: fn.returnType, name: fn.name } : undefined;
+          break;
+        }
         title = 'Valor da atribuição';
         prefix = target ? `${target.name}${draft.indices.map((i) => `[${i ? formatExpr(i, vars) : '?'}]`).join('')} =` : undefined;
         expect = target ? { mode: 'assign', type: target.type, name: target.name } : undefined;
@@ -134,7 +158,8 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
       <ExpressionKeyboard
         title={title}
         prefix={prefix}
-        variables={program.variables}
+        variables={scopeVars}
+        functions={functions}
         initial={initial}
         expect={expect}
         onDone={done}
@@ -145,7 +170,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
 
   const varSheet = newVar && (
     <VariableSheet
-      variables={program.variables}
+      variables={scopeVars}
       editing={null}
       usage={0}
       presetType={newVar.presetType}
@@ -174,7 +199,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
           {(kind === 'read' || kind === 'assign') && (
             <VarPicker
               label={kind === 'read' ? 'Guardar o valor digitado em' : 'Guardar o resultado em'}
-              variables={program.variables}
+              variables={scopeVars}
               value={draft.varId}
               onChange={(varId) => update({ varId, indices: new Array(vars.get(varId)?.dims?.length ?? 0).fill(null) })}
               onCreate={() => setNewVar({})}
@@ -267,7 +292,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
             <>
               <VarPicker
                 label="Escolher pelo valor de"
-                variables={program.variables}
+                variables={scopeVars}
                 value={draft.varId}
                 onChange={(varId) => update({ varId, cases: draft.cases.map((c) => ({ ...c, values: [] })) })}
                 onCreate={() => setNewVar({ presetType: 'inteiro' })}
@@ -319,6 +344,88 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
             </>
           )}
 
+          {kind === 'call' && (
+            <>
+              <div className="field">
+                <span className="field__label">Função</span>
+                {functions.length === 0 && <p className="field__hint">Ainda não há funções. Crie uma pelo botão “ƒ Função”, na faixa de variáveis.</p>}
+                <div className="chips">
+                  {functions.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`chip chip--var${draft.fnId === f.id ? ' is-on' : ''}`}
+                      aria-pressed={draft.fnId === f.id}
+                      onClick={() => update({ fnId: f.id, args: new Array(f.params.length).fill(null) })}
+                    >
+                      <code>
+                        {f.name}({f.params.map((p) => p.name).join(', ')})
+                      </code>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {(() => {
+                const callee = draft.fnId ? vars.fns?.get(draft.fnId) : undefined;
+                if (!callee) return null;
+                return callee.params.map((p, i) => {
+                  const arg = draft.args[i] ?? null;
+                  if (p.dims) {
+                    const options = scopeVars.filter((v) => v.dims && v.dims.length === p.dims!.length && v.type === p.type);
+                    return (
+                      <div key={p.id} className="field">
+                        <span className="field__label">
+                          {p.name} (vetor de {p.type})
+                        </span>
+                        <div className="chips">
+                          {options.length === 0 && <span className="field__hint">Nenhum vetor de {p.type} neste cartão.</span>}
+                          {options.map((v) => {
+                            const on = arg?.kind === 'var' && arg.varId === v.id;
+                            return (
+                              <button
+                                key={v.id}
+                                type="button"
+                                className={`chip chip--var${on ? ' is-on' : ''}`}
+                                aria-pressed={on}
+                                onClick={() => {
+                                  const args = draft.args.slice();
+                                  args[i] = { kind: 'var', varId: v.id };
+                                  update({ args });
+                                }}
+                              >
+                                <code>{v.name}</code>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={p.id} className="field">
+                      <span className="field__label">
+                        {p.name} ({p.type})
+                      </span>
+                      <button type="button" className={`expr-field${arg ? '' : ' is-empty'}`} onClick={() => setEditing({ field: 'arg', index: i })}>
+                        {arg ? <code>{formatExpr(arg, vars)}</code> : <span>Toque para montar o valor</span>}
+                        <EditIcon />
+                      </button>
+                    </div>
+                  );
+                });
+              })()}
+            </>
+          )}
+
+          {kind === 'return' &&
+            (fn?.returnType ? (
+              exprButton('value', `Devolve (${TYPE_LABEL[fn.returnType]})`, 'Toque para montar o valor')
+            ) : (
+              <p className="field__hint">
+                {fn ? `A função ${fn.name} é “vazio”: o Retorne só sai dela, sem devolver valor.` : 'O Retorne só funciona dentro de uma função.'}
+              </p>
+            ))}
+
           {kind === 'comment' && (
             <div className="field">
               <label className="field__label" htmlFor={commentId}>
@@ -347,7 +454,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
             <>
               <VarPicker
                 label="Variável contadora"
-                variables={program.variables}
+                variables={scopeVars}
                 value={draft.varId}
                 onChange={(varId) => update({ varId })}
                 onCreate={() => setNewVar({ presetType: 'inteiro' })}

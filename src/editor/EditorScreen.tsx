@@ -1,10 +1,15 @@
 import { useMemo, useState, type Dispatch } from 'react';
-import { newId, type DataType, type Expr, type Program, type StatementKind, type Variable } from '../core/ast';
+import { MAIN, allVariables, newId, scopeVariables, type DataType, type Expr, type FunctionDef, type Program, type StatementKind, type Variable } from '../core/ast';
 import {
   addVariable,
   deleteStatement,
   deleteVariable,
-  findStatement,
+  addFunction,
+  deleteFunction,
+  functionUsage,
+  locate,
+  ownerOf,
+  updateFunction,
   insertStatement,
   canMoveTo,
   moveStatement,
@@ -23,6 +28,7 @@ import { BlockEditor } from './BlockEditor';
 import { BlockPicker } from './BlockPicker';
 import type { HistoryAction, HistoryState } from './history';
 import { VariableSheet } from './VariableSheet';
+import { FunctionSheet } from './FunctionSheet';
 import { ProgramsButton } from '../programs/ProgramsButton';
 import { RenameSheet } from '../programs/RenameSheet';
 import './editor.css';
@@ -35,7 +41,8 @@ type Panel =
   | { kind: 'variable'; varId: string | null }
   | { kind: 'rename' }
   /** Escolhendo o "+" para onde o bloco vai. */
-  | { kind: 'moving'; id: string };
+  | { kind: 'moving'; id: string }
+  | { kind: 'function'; fnId: string | null };
 
 export type SaveState = 'saved' | 'saving' | 'memory';
 
@@ -67,22 +74,43 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
 
+  /** Cartão em foco: as variáveis dele aparecem na faixa e variáveis novas nascem nele. */
+  const [activeCard, setActiveCard] = useState<string>(MAIN);
+  const functions = program.functions ?? [];
+  const activeFn = functions.find((f) => f.id === activeCard) ?? null;
+  const card = activeFn ? activeFn.id : MAIN;
+  const stripVars = scopeVariables(program, card);
+
   const createVariable = (name: string, type: DataType, constValue?: Expr, dims?: number[]): string => {
     const v: Variable = dims ? { id: newId(), name, type, dims } : constValue ? { id: newId(), name, type, constValue } : { id: newId(), name, type };
-    apply((p) => addVariable(p, v));
+    apply((p) => addVariable(p, v, card));
     return v.id;
+  };
+
+  const openFunction = (fnId: string | null) => {
+    if (fnId) setActiveCard(fnId);
+    setPanel({ kind: 'function', fnId });
   };
 
   const openFirstIssue = () => {
     const first = issues[0];
-    if (first?.blockId) setPanel({ kind: 'edit-block', id: first.blockId });
+    if (first?.blockId) openBlock(first.blockId);
     else if (first?.varId) setPanel({ kind: 'variable', varId: first.varId });
+    else if (first?.fnId) openFunction(first.fnId);
   };
 
-  const editing = panel.kind === 'edit-block' ? findStatement(program.body, panel.id) : null;
+  const openBlock = (id: string) => {
+    const where = locate(program, id);
+    if (where) setActiveCard(where.owner);
+    setPanel({ kind: 'edit-block', id });
+  };
+
+  const editing = panel.kind === 'edit-block' ? locate(program, panel.id) : null;
   const selectedId = panel.kind === 'edit-block' || panel.kind === 'moving' ? panel.id : null;
-  const moving = panel.kind === 'moving' ? findStatement(program.body, panel.id) : null;
-  const editingVar = panel.kind === 'variable' && panel.varId ? program.variables.find((v) => v.id === panel.varId) ?? null : null;
+  const moving = panel.kind === 'moving' ? locate(program, panel.id) : null;
+  const editingVar = panel.kind === 'variable' && panel.varId ? (allVariables(program).find((v) => v.id === panel.varId) ?? null) : null;
+  const editingFn = panel.kind === 'function' && panel.fnId ? (functions.find((f) => f.id === panel.fnId) ?? null) : null;
+  const newBlockOwner = panel.kind === 'new-block' || panel.kind === 'picker' ? (ownerOf(program, panel.at) ?? MAIN) : MAIN;
 
   return (
     <div className="editor">
@@ -121,15 +149,26 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
       </header>
 
       <section className="vars-strip" aria-label="Variáveis">
-        <span className="vars-strip__label">VARIÁVEIS</span>
+        <span className="vars-strip__label">
+          {activeFn ? (
+            <>
+              VARIÁVEIS DE <code>{activeFn.name}</code> ·{' '}
+              <button type="button" className="vars-strip__back" onClick={() => setActiveCard(MAIN)}>
+                ver as do programa
+              </button>
+            </>
+          ) : (
+            'VARIÁVEIS'
+          )}
+        </span>
         <div className="chips chips--scroll">
-          {program.variables.map((v) => (
+          {stripVars.map((v) => (
             <button
               key={v.id}
               type="button"
               className={`chip chip--var${badVars.has(v.id) ? ' has-error' : ''}`}
               aria-label={`${v.constValue ? 'Constante' : 'Variável'} ${v.name}, tipo ${v.type}. Toque para editar.`}
-              onClick={() => setPanel({ kind: 'variable', varId: v.id })}
+              onClick={() => (activeFn?.params.some((p) => p.id === v.id) ? openFunction(activeFn.id) : setPanel({ kind: 'variable', varId: v.id }))}
             >
               <code>{v.name}</code>
               <span className="chip__type">{v.constValue ? `const ${v.type}` : `${v.type}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`}</span>
@@ -141,6 +180,9 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             </svg>
             Nova
           </button>
+          <button type="button" className="chip chip--new vars-strip__fn" onClick={() => openFunction(null)}>
+            ƒ Função
+          </button>
         </div>
       </section>
 
@@ -149,9 +191,10 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           workspace={workspace}
           selectedId={selectedId}
           errorIds={errorIds}
-          onSelectBlock={moving ? undefined : (id) => setPanel({ kind: 'edit-block', id })}
+          onSelectBlock={moving ? undefined : openBlock}
           onInsert={(at) => {
             if (!moving) {
+              setActiveCard(ownerOf(program, at) ?? MAIN);
               setPanel({ kind: 'picker', at });
               return;
             }
@@ -165,11 +208,12 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           canDrop={(id, at) => canMoveTo(program, id, at)}
           onMoveCard={(key, x, y) => apply((p) => ({ ...p, cards: { ...p.cards, [key]: { x, y } } }))}
           onArrange={() => apply((p) => ({ ...p, cards: undefined }))}
+          onCardClick={(key) => (key === MAIN ? setActiveCard(MAIN) : openFunction(key))}
         />
         {moving && (
           <div className="move-banner" role="status">
             <p>
-              Toque no <b>+</b> para onde vai o bloco “{blockLabel(moving.stmt, varLookup(program.variables), 28)}”.
+              Toque no <b>+</b> para onde vai o bloco “{blockLabel(moving.stmt, varLookup(allVariables(program), functions), 28)}”.
             </p>
             <button type="button" className="btn btn--small" onClick={close}>
               Cancelar
@@ -185,13 +229,14 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
       </div>
 
       {panel.kind === 'picker' && (
-        <BlockPicker onClose={close} onPick={(stmtKind) => setPanel({ kind: 'new-block', at: panel.at, stmtKind, key: newId() })} />
+        <BlockPicker exclude={newBlockOwner === MAIN ? ['return'] : []} onClose={close} onPick={(stmtKind) => setPanel({ kind: 'new-block', at: panel.at, stmtKind, key: newId() })} />
       )}
 
       {panel.kind === 'new-block' && (
         <BlockEditor
           key={panel.key}
           program={program}
+          owner={newBlockOwner}
           mode={{ kind: 'new', stmtKind: panel.stmtKind }}
           canMoveUp={false}
           canMoveDown={false}
@@ -210,6 +255,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
         <BlockEditor
           key={panel.id}
           program={program}
+          owner={editing.owner}
           mode={{ kind: 'edit', stmt: editing.stmt }}
           canMoveUp={editing.index > 0}
           canMoveDown={editing.index < editing.listLength - 1}
@@ -245,7 +291,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
       {panel.kind === 'variable' && (
         <VariableSheet
           key={panel.varId ?? 'nova'}
-          variables={program.variables}
+          variables={stripVars}
           editing={editingVar}
           usage={editingVar ? variableUsage(program, editingVar.id) : 0}
           onSave={(name, type, constValue, dims) => {
@@ -255,6 +301,30 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           }}
           onDelete={() => {
             if (editingVar) apply((p) => deleteVariable(p, editingVar.id));
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+
+      {panel.kind === 'function' && (
+        <FunctionSheet
+          key={panel.fnId ?? 'nova'}
+          program={program}
+          editing={editingFn}
+          usage={editingFn ? functionUsage(program, editingFn.id) : 0}
+          onSave={(name, returnType, params) => {
+            if (editingFn) apply((p) => updateFunction(p, editingFn.id, { name, returnType, params }));
+            else {
+              const fn: FunctionDef = { id: newId(), name, returnType, params, locals: [], body: [] };
+              apply((p) => addFunction(p, fn));
+              setActiveCard(fn.id);
+            }
+            close();
+          }}
+          onDelete={() => {
+            if (editingFn) apply((p) => deleteFunction(p, editingFn.id));
+            setActiveCard(MAIN);
             close();
           }}
           onClose={close}

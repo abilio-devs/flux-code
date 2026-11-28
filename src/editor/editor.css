@@ -489,3 +489,55 @@
 .seg--3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+.key--fn {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: 1px solid #c9b8f0;
+  background: var(--loop-fill);
+  color: var(--loop-ink);
+  font-size: 15px;
+}
+
+/* ---- Parâmetros da função ---- */
+.param-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 44px 44px;
+  align-items: center;
+  gap: 6px;
+}
+
+.param-row__type {
+  padding: 0 8px;
+}
+
+.param-row__vec {
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  font-family: var(--font-code);
+}
+
+.param-row__msg {
+  grid-column: 1 / -1;
+}
+
+.vars-strip__fn {
+  border-color: #c9b8f0;
+  color: var(--loop-ink);
+}
+
+.vars-strip__label code {
+  font-family: var(--font-code);
+  color: var(--loop-ink);
+}
+
+.vars-strip__back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

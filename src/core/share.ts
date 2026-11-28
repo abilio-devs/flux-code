@@ -9,7 +9,7 @@
  * Tudo o que chega por link é tratado como dado não confiável: o leitor
  * confere cada pedaço e devolve null se algo não bater.
  */
-import { DATA_TYPES, MAX_MATRIX_SIDE, MAX_VECTOR, newId, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
+import { DATA_TYPES, MAIN, MAX_MATRIX_SIDE, MAX_VECTOR, allVariables, newId, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
 
 export const SHARE_PARAM = 'p';
 
@@ -27,8 +27,11 @@ const LIMITS = { name: 60, vars: 100, nodes: 5000, depth: 60, text: 500, decoded
 type Packed = unknown;
 
 export function packProgram(p: Program): Packed {
-  const index = new Map(p.variables.map((v, i) => [v.id, i]));
+  // Variáveis numeradas em ordem: as do programa principal e, depois, as de cada função.
+  const index = new Map(allVariables(p).map((v, i) => [v.id, i]));
   const vi = (id: string) => index.get(id) ?? -1;
+  const fnIndex = new Map((p.functions ?? []).map((f, i) => [f.id, i]));
+  const fi = (id: string) => fnIndex.get(id) ?? -1;
   const ex = (e: Expr): Packed => {
     switch (e.kind) {
       case 'int':
@@ -45,6 +48,8 @@ export function packProgram(p: Program): Packed {
         return ['v', vi(e.varId)];
       case 'index':
         return ['x', vi(e.varId), e.indices.map(ex)];
+      case 'call':
+        return ['k', fi(e.fnId), e.args.map(ex)];
       case 'group':
         return ['g', ex(e.inner)];
       case 'unary':
@@ -76,13 +81,22 @@ export function packProgram(p: Program): Packed {
         return ['b'];
       case 'comment':
         return ['c', s.text];
+      case 'call':
+        return ['k', fi(s.fnId), s.args.map(ex)];
+      case 'return':
+        return s.value ? ['t', ex(s.value)] : ['t'];
     }
   };
   const packVar = (v: Program['variables'][number]): Packed => {
     if (v.dims) return [v.name, TYPE_CODE[v.type], null, v.dims];
     return v.constValue ? [v.name, TYPE_CODE[v.type], ex(v.constValue)] : [v.name, TYPE_CODE[v.type]];
   };
-  return [1, p.name, p.variables.map(packVar), p.body.map(st)];
+  const functions = p.functions ?? [];
+  // Sem funções nem cartões arrumados: formato 1 (mais curto, e abre em versões antigas do app).
+  if (functions.length === 0 && !p.cards) return [1, p.name, p.variables.map(packVar), p.body.map(st)];
+  const packedFns = functions.map((f) => [f.name, f.returnType ? TYPE_CODE[f.returnType] : null, f.params.map(packVar), f.locals.map(packVar), f.body.map(st)]);
+  const cards = Object.entries(p.cards ?? {}).map(([key, pos]) => [key === MAIN ? 'm' : fi(key), pos.x, pos.y]);
+  return [2, p.name, p.variables.map(packVar), p.body.map(st), packedFns, cards];
 }
 
 // ---------------------------------------------------------------------------
@@ -99,22 +113,43 @@ const finite = (x: unknown): number => (typeof x === 'number' && Number.isFinite
 
 export function unpackProgram(data: unknown): Program | null {
   try {
-    if (!isArr(data) || data[0] !== 1 || data.length !== 4) bad();
-    const [, rawName, rawVars, rawBody] = data as unknown[];
+    if (!isArr(data) || !((data[0] === 1 && data.length === 4) || (data[0] === 2 && data.length === 6))) bad();
+    const [, rawName, rawVars, rawBody, rawFns = [], rawCards = []] = data as unknown[];
     const name = str(rawName, LIMITS.name).trim() || 'Programa recebido';
-    if (!isArr(rawVars) || rawVars.length > LIMITS.vars) bad();
-    const variables: Variable[] = (rawVars as unknown[]).map((rv) => {
+    if (!isArr(rawVars) || rawVars.length > LIMITS.vars || !isArr(rawFns) || rawFns.length > 50 || !isArr(rawCards)) bad();
+    /** Parâmetro vetor tem tamanho 0 ("qualquer tamanho"). */
+    const parseVar = (rv: unknown, param = false): Variable => {
       if (!isArr(rv) || rv.length < 2 || rv.length > 4) bad();
       const [n, t, , d] = rv as unknown[];
       const v: Variable = { id: newId(), name: str(n, 30), type: CODE_TYPE.get(str(t, 1)) ?? bad() };
       if (d !== undefined) {
         if (!isArr(d) || d.length < 1 || d.length > 2) bad();
-        const dims = (d as unknown[]).map((x) => (typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= MAX_VECTOR ? x : bad()));
+        const min = param ? 0 : 1;
+        const dims = (d as unknown[]).map((x) => (typeof x === 'number' && Number.isInteger(x) && x >= min && x <= MAX_VECTOR ? x : bad()));
         if (dims.length === 2 && dims.some((x) => x > MAX_MATRIX_SIDE)) bad();
         v.dims = dims;
       }
       return v;
+    };
+    const mainVars = (rawVars as unknown[]).map((rv) => parseVar(rv));
+    // Cabeçalho das funções primeiro: uma chamada pode citar uma função que vem depois.
+    const fnHeads = (rawFns as unknown[]).map((rf) => {
+      if (!isArr(rf) || rf.length !== 5 || !isArr(rf[2]) || !isArr(rf[3])) bad();
+      const [fname, ret, params, locals] = rf as unknown[];
+      return {
+        id: newId(),
+        name: str(fname, 30),
+        returnType: ret === null ? null : (CODE_TYPE.get(str(ret, 1)) ?? bad()),
+        params: (params as unknown[]).map((p) => parseVar(p, true)),
+        locals: (locals as unknown[]).map((l) => parseVar(l)),
+      };
     });
+    const variables: Variable[] = [...mainVars, ...fnHeads.flatMap((f) => [...f.params, ...f.locals])];
+    if (variables.length > LIMITS.vars * 3) bad();
+    const fnId = (x: unknown): string => {
+      if (typeof x !== 'number' || !Number.isInteger(x)) bad();
+      return fnHeads[x as number]?.id ?? bad();
+    };
     let nodes = 0;
     const count = () => {
       if (++nodes > LIMITS.nodes) bad();
@@ -140,6 +175,10 @@ export function unpackProgram(data: unknown): Program | null {
         }
         case 'v':
           return { kind: 'var', varId: varId(a) };
+        case 'k': {
+          if (!isArr(b) || b.length > 20) bad();
+          return { kind: 'call', fnId: fnId(a), args: (b as unknown[]).map((x) => ex(x, depth + 1)) };
+        }
         case 'x': {
           if (!isArr(b) || b.length < 1 || b.length > 2) bad();
           return { kind: 'index', varId: varId(a), indices: (b as unknown[]).map((i) => ex(i, depth + 1)) };
@@ -205,6 +244,15 @@ export function unpackProgram(data: unknown): Program | null {
         }
         case 'b':
           return { kind: 'break', id };
+        case 'k': {
+          if (!isArr(b) || b.length > 20) bad();
+          return { kind: 'call', id, fnId: fnId(a), args: (b as unknown[]).map((x) => ex(x, depth + 1)) };
+        }
+        case 't': {
+          const stmt: Statement = { kind: 'return', id };
+          if (a !== undefined) stmt.value = ex(a, depth + 1);
+          return stmt;
+        }
         case 'c':
           return { kind: 'comment', id, text: str(a) };
         case 'p': {
@@ -217,9 +265,23 @@ export function unpackProgram(data: unknown): Program | null {
       }
     };
     (rawVars as unknown[][]).forEach((rv, i) => {
-      if (rv.length === 3 && rv[2] !== null) variables[i]!.constValue = ex(rv[2], 1);
+      if (rv.length === 3 && rv[2] !== null) mainVars[i]!.constValue = ex(rv[2], 1);
     });
-    return { version: 1, name, variables, body: list(rawBody, 0) };
+    const program: Program = { version: (data as unknown[])[0] === 2 ? 2 : 1, name, variables: mainVars, body: list(rawBody, 0) };
+    if (fnHeads.length > 0) {
+      program.functions = fnHeads.map((h, i) => ({ ...h, body: list((rawFns as unknown[][])[i]![4], 0) }));
+    }
+    if ((rawCards as unknown[]).length > 0) {
+      const cards: Record<string, { x: number; y: number }> = {};
+      for (const rc of rawCards as unknown[]) {
+        if (!isArr(rc) || rc.length !== 3) bad();
+        const [k, x, y] = rc as unknown[];
+        const key = k === 'm' ? MAIN : fnId(k);
+        cards[key] = { x: Math.max(0, Math.min(20_000, finite(x))), y: Math.max(0, Math.min(20_000, finite(y))) };
+      }
+      program.cards = cards;
+    }
+    return program;
   } catch (e) {
     if (e instanceof Bad || e instanceof RangeError) return null;
     throw e;

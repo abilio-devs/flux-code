@@ -4,7 +4,7 @@
  * Cada gerador devolve LINHAS, e cada linha sabe de qual bloco veio
  * (`blockId`). É isso que permite o destaque bloco ↔ linha na tela Código.
  */
-import { walkStatements, type BinaryOp, type DataType, type Expr, type Program, type Statement } from '../ast';
+import { programBodies, walkStatements, type BinaryOp, type DataType, type Expr, type Program, type Statement } from '../ast';
 import { inferType, type VarLookup } from '../typecheck';
 
 export type CodeLanguage = 'portugol' | 'python' | 'cpp';
@@ -89,7 +89,7 @@ export function usesIntOp(program: Program, vars: VarLookup, ops: readonly Binar
         return false;
     }
   };
-  for (const s of walkStatements(program.body)) {
+  for (const s of allStatements(program)) {
     if (exprsOf(s).some(visit)) return true;
   }
   return false;
@@ -105,6 +105,10 @@ export function exprsOf(s: Statement): Expr[] {
       return [{ kind: 'var', varId: s.varId }, ...s.cases.flatMap((c) => c.values)];
     case 'dowhile':
       return [s.cond];
+    case 'call':
+      return s.args;
+    case 'return':
+      return s.value ? [s.value] : [];
     case 'write':
       return s.parts;
     case 'assign':
@@ -119,7 +123,7 @@ export function exprsOf(s: Statement): Expr[] {
 
 /** Algum Escreva mostra um número real? (o C++ mostra reais de outro jeito) */
 export function writesReal(program: Program, vars: VarLookup): boolean {
-  for (const s of walkStatements(program.body)) {
+  for (const s of allStatements(program)) {
     if (s.kind !== 'write') continue;
     for (const part of s.parts) {
       if (concatParts(part, vars).some((p) => typeOf(p, vars) === 'real')) return true;
@@ -129,8 +133,13 @@ export function writesReal(program: Program, vars: VarLookup): boolean {
 }
 
 export function readsType(program: Program, vars: VarLookup, type: DataType): boolean {
-  for (const s of walkStatements(program.body)) {
+  for (const s of allStatements(program)) {
     if (s.kind === 'read' && vars.get(s.varId)?.type === type) return true;
   }
   return false;
+}
+
+/** Todos os blocos do programa: o principal e os das funções. */
+export function* allStatements(program: Program): Generator<Statement> {
+  for (const { body } of programBodies(program)) yield* walkStatements(body);
 }

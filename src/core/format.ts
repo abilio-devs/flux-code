@@ -47,6 +47,8 @@ export function formatExpr(
       return expr.value ? 'verdadeiro' : 'falso';
     case 'var':
       return varText ? varText(expr.varId) : (vars.get(expr.varId)?.name ?? MISSING_VAR_NAME);
+    case 'call':
+      return `${vars.fns?.get(expr.fnId)?.name ?? MISSING_VAR_NAME}(${expr.args.map(fx).join(', ')})`;
     case 'index':
       if (indexText) return indexText(expr);
       return `${vars.get(expr.varId)?.name ?? MISSING_VAR_NAME}${expr.indices.map((i) => `[${fx(i)}]`).join('')}`;
@@ -96,6 +98,12 @@ export function blockLabel(stmt: Statement, vars: VarLookup, max = 40): string {
       break;
     case 'comment':
       s = `// ${stmt.text}`;
+      break;
+    case 'call':
+      s = `${vars.fns?.get(stmt.fnId)?.name ?? MISSING_VAR_NAME}(${stmt.args.map(fx).join(', ')})`;
+      break;
+    case 'return':
+      s = stmt.value ? `retorne ${fx(stmt.value)}` : 'retorne';
       break;
   }
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;

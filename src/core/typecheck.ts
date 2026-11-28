@@ -2,7 +2,7 @@
  * Verificação de tipos das expressões, com a semântica do Portugol Studio
  * (ver CLAUDE.md §5). Mensagens escritas para o aluno.
  */
-import type { BinaryOp, DataType, Expr, Variable } from './ast';
+import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from './ast';
 
 export type TypeResult = { ok: true; type: DataType } | { ok: false; message: string };
 
@@ -26,10 +26,28 @@ const fail = (message: string): TypeResult => ({ ok: false, message });
 const isNumeric = (t: DataType) => t === 'inteiro' || t === 'real';
 const isTextual = (t: DataType) => t === 'cadeia' || t === 'caracter';
 
-export type VarLookup = ReadonlyMap<string, Variable>;
+/** Variáveis que um trecho do programa enxerga (e as funções que ele pode chamar). */
+export type VarLookup = ReadonlyMap<string, Variable> & { readonly fns?: ReadonlyMap<string, FunctionDef> };
 
-export function varLookup(vars: readonly Variable[]): VarLookup {
-  return new Map(vars.map((v) => [v.id, v]));
+export function varLookup(vars: readonly Variable[], fns: readonly FunctionDef[] = []): VarLookup {
+  return Object.assign(new Map(vars.map((v) => [v.id, v])), { fns: new Map(fns.map((f) => [f.id, f])) });
+}
+
+/** Mensagem do argumento que não combina com o parâmetro (null = combina). */
+export function argIssue(fn: FunctionDef, index: number, arg: Expr, vars: VarLookup): string | null {
+  const p = fn.params[index];
+  if (!p) return null;
+  if (p.dims) {
+    const v = arg.kind === 'var' ? vars.get(arg.varId) : undefined;
+    if (!v?.dims || v.dims.length !== p.dims.length || v.type !== p.type) {
+      return `O parâmetro “${p.name}” de ${fn.name} espera um ${p.dims.length === 1 ? 'vetor' : 'matriz'} de ${p.type} (só o nome, sem posição).`;
+    }
+    return null;
+  }
+  const r = inferType(arg, vars);
+  if (!r.ok) return r.message;
+  if (!canAssign(p.type, r.type)) return `O parâmetro “${p.name}” de ${fn.name} espera ${TYPE_LABEL[p.type]}, mas recebeu ${TYPE_LABEL[r.type]}.`;
+  return null;
 }
 
 export function inferType(expr: Expr, vars: VarLookup): TypeResult {
@@ -49,6 +67,19 @@ export function inferType(expr: Expr, vars: VarLookup): TypeResult {
       if (!v) return fail('Esta expressão usa uma variável que foi apagada.');
       if (v.dims) return fail(`“${v.name}” é ${v.dims.length === 1 ? 'um vetor' : 'uma matriz'}: escolha a posição, ex.: ${v.name}${v.dims.map(() => '[0]').join('')}.`);
       return ok(v.type);
+    }
+    case 'call': {
+      const fn = vars.fns?.get(expr.fnId);
+      if (!fn) return fail('Esta expressão chama uma função que foi apagada.');
+      if (!fn.returnType) return fail(`A função ${fn.name} é “vazio”: ela não devolve valor, então não dá para usar numa conta. Use o bloco Chamar função.`);
+      if (expr.args.length !== fn.params.length) {
+        return fail(`A função ${fn.name} precisa de ${fn.params.length} ${fn.params.length === 1 ? 'valor' : 'valores'} entre os parênteses, mas recebeu ${expr.args.length}.`);
+      }
+      for (const [i, a] of expr.args.entries()) {
+        const issue = argIssue(fn, i, a, vars);
+        if (issue) return fail(issue);
+      }
+      return ok(fn.returnType);
     }
     case 'index': {
       const v = vars.get(expr.varId);

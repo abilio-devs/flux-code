@@ -4,7 +4,7 @@ import { BLOCK_INFO, BLOCK_ORDER } from './blocks';
 import { Sheet } from './Sheet';
 
 /** Painel "Inserir bloco": todos os tipos de bloco em cartões. */
-export function BlockPicker({ onPick, onClose }: { onPick(kind: StatementKind): void; onClose(): void }) {
+export function BlockPicker({ onPick, onClose, exclude = [] }: { onPick(kind: StatementKind): void; onClose(): void; exclude?: readonly StatementKind[] }) {
   return (
     <Sheet label="Inserir bloco" onClose={onClose}>
       <div className="panel__intro">
@@ -12,7 +12,7 @@ export function BlockPicker({ onPick, onClose }: { onPick(kind: StatementKind): 
         <p>Escolha o que o programa vai fazer neste ponto.</p>
       </div>
       <div className="picker">
-        {BLOCK_ORDER.map((kind) => {
+        {BLOCK_ORDER.filter((k) => !exclude.includes(k)).map((kind) => {
           const info = BLOCK_INFO[kind];
           return (
             <button key={kind} type="button" className="picker__card" onClick={() => onPick(kind)}>

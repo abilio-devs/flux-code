@@ -6,10 +6,10 @@
  * - logico aparece como verdadeiro/falso (o cout mostraria 1/0);
  * - cadeia é lida com `getline` (para aceitar espaços).
  */
-import { walkStatements, type DataType, type Expr, type Program, type Statement } from '../ast';
+import { allVariables, type DataType, type Expr, type FunctionDef, type Program, type Statement, type Variable } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
-import { Writer, concatParts, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
+import { Writer, allStatements, concatParts, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
 
 const CPP_TYPE: Record<DataType, string> = {
   inteiro: 'int',
@@ -45,6 +45,8 @@ class CppExprs {
         return e.value ? 'true' : 'false';
       case 'var':
         return this.vars.get(e.varId)?.name ?? '???';
+      case 'call':
+        return `${this.vars.fns?.get(e.fnId)?.name ?? '???'}(${e.args.map((a) => this.expr(a)).join(', ')})`;
       case 'index':
         return `${this.vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${this.expr(i)}]`).join('')}`;
       case 'group':
@@ -93,7 +95,7 @@ class CppExprs {
 }
 
 export function generateCpp(program: Program): GeneratedCode {
-  const vars = varLookup(program.variables);
+  const vars = varLookup(allVariables(program), program.functions ?? []);
   const cx = new CppExprs(vars);
   const out = new Writer();
   const name = (id: string) => vars.get(id)?.name ?? '???';
@@ -172,24 +174,51 @@ export function generateCpp(program: Program): GeneratedCode {
       case 'comment':
         out.line(`// ${s.text}`, s.id);
         break;
+      case 'call':
+        out.line(`${vars.fns?.get(s.fnId)?.name ?? '???'}(${s.args.map((a) => cx.expr(a)).join(', ')});`, s.id);
+        break;
+      case 'return':
+        out.line(s.value ? `return ${cx.expr(s.value)};` : 'return;', s.id);
+        break;
     }
   };
+
+  const decl = (v: Variable) => `${CPP_TYPE[v.type]} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')};`;
+  const signature = (fn: FunctionDef) =>
+    `${fn.returnType ? CPP_TYPE[fn.returnType] : 'void'} ${fn.name}(${fn.params.map((p) => `${CPP_TYPE[p.type]} ${p.name}${p.dims ? '[]' : ''}`).join(', ')})`;
+  const consts = program.variables.filter((v) => v.constValue);
+  const functions = program.functions ?? [];
 
   out.line('#include <iostream>', null, true);
   out.line('#include <string>', null, true);
   out.line('using namespace std;', null, true);
   out.line('');
+  // Constantes fora do main: todas as funções enxergam.
+  for (const v of consts) out.line(`const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue!)};`);
+  if (consts.length > 0) out.line('');
+  // O C++ precisa conhecer a função antes do main: os "protótipos" vêm aqui.
+  for (const fn of functions) out.line(`${signature(fn)};`);
+  if (functions.length > 0) out.line('');
   out.line('int main() {', null, true);
   out.indented(() => {
-    for (const v of program.variables) {
-      out.line(v.constValue ? `const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue)};` : `${CPP_TYPE[v.type]} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')};`);
-    }
-    if (program.variables.length > 0) out.line('');
+    const locals = program.variables.filter((v) => !v.constValue);
+    for (const v of locals) out.line(decl(v));
+    if (locals.length > 0) out.line('');
     program.body.forEach(statement);
     if (program.body.length > 0) out.line('');
     out.line('return 0;', null, true);
   });
   out.line('}', null, true);
+  for (const fn of functions) {
+    out.line('');
+    out.line(`${signature(fn)} {`);
+    out.indented(() => {
+      for (const v of fn.locals) out.line(decl(v));
+      if (fn.locals.length > 0 && fn.body.length > 0) out.line('');
+      fn.body.forEach(statement);
+    });
+    out.line('}');
+  }
 
   const notes: string[] = [];
   if (writesReal(program, vars)) {
@@ -218,6 +247,6 @@ function usesAccentedChar(program: Program): boolean {
         return false;
     }
   };
-  for (const s of walkStatements(program.body)) if (exprsOf(s).some(visit)) return true;
+  for (const s of allStatements(program)) if (exprsOf(s).some(visit)) return true;
   return false;
 }

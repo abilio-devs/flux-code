@@ -6,7 +6,7 @@
  * - texto + número precisa de `str()`;
  * - `para` vira `range`, ou `while` quando o `range` daria resultado diferente.
  */
-import { childLists, walkStatements, type DataType, type Expr, type ForStmt, type Program, type Statement } from '../ast';
+import { allVariables, childLists, programBodies, walkStatements, type DataType, type Variable, type Expr, type ForStmt, type Program, type Statement } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { COMPARISON, Writer, exprsOf, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
@@ -29,6 +29,8 @@ export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
       return e.value ? 'True' : 'False';
     case 'var':
       return vars.get(e.varId)?.name ?? '???';
+    case 'call':
+      return `${vars.fns?.get(e.fnId)?.name ?? '???'}(${e.args.map((a) => py(a, 'top')).join(', ')})`;
     case 'index':
       return `${vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${py(i, 'top')}]`).join('')}`;
     case 'group':
@@ -97,7 +99,7 @@ function forNeedsWhile(program: Program, loop: ForStmt): boolean {
     if ((s.kind === 'assign' || s.kind === 'read' || s.kind === 'for') && watched.has(s.varId)) return true;
     // Um Pare dentro do Para: o range e o while dão o mesmo resultado, nada a fazer.
   }
-  return readsOutside(program.body, loop);
+  return programBodies(program).some(({ body }) => readsOutside(body, loop));
 }
 
 function readsOutside(list: Statement[], loop: ForStmt): boolean {
@@ -124,7 +126,7 @@ function readsOutside(list: Statement[], loop: ForStmt): boolean {
 }
 
 export function generatePython(program: Program): GeneratedCode {
-  const vars = varLookup(program.variables);
+  const vars = varLookup(allVariables(program), program.functions ?? []);
   const out = new Writer();
   const px = (e: Expr) => pyExpr(e, vars);
   const name = (id: string) => vars.get(id)?.name ?? '???';
@@ -222,7 +224,26 @@ export function generatePython(program: Program): GeneratedCode {
       case 'comment':
         out.line(`# ${s.text}`, s.id);
         break;
+      case 'call':
+        out.line(`${vars.fns?.get(s.fnId)?.name ?? '???'}(${s.args.map(px).join(', ')})`, s.id);
+        break;
+      case 'return': {
+        const fn = owner;
+        if (!s.value) {
+          out.line('return', s.id);
+          break;
+        }
+        let value = px(s.value);
+        if (fn?.returnType === 'real' && typeOf(s.value, vars) === 'inteiro') value = s.value.kind === 'int' ? formatNumber(s.value.value, true) : `float(${value})`;
+        out.line(`return ${value}`, s.id);
+        break;
+      }
     }
+  };
+  /** Função que está sendo escrita agora (para o Retorne saber o tipo). */
+  let owner: (typeof program.functions & object)[number] | null = null;
+  const createArrays = (list: Variable[]) => {
+    for (const v of list) if (v.dims) out.line(`${v.name} = ${pyArray(v.type, v.dims)}`);
   };
 
   // Constantes: no Python é só um nome em MAIÚSCULAS por costume (aqui, o nome que o aluno deu).
@@ -235,9 +256,22 @@ export function generatePython(program: Program): GeneratedCode {
   // Vetores e matrizes precisam ser criados com o tamanho (o Python não tem vetor de tamanho fixo).
   const arrays = program.variables.filter((v) => v.dims);
   for (const v of arrays) out.line(`${v.name} = ${pyArray(v.type, v.dims!)}`);
-  if (consts.length + arrays.length > 0 && program.body.length > 0) out.line('');
-  if (program.body.length === 0 && consts.length === 0 && arrays.length === 0) out.line('# (programa vazio)', null, true);
+  if (consts.length + arrays.length > 0) out.line('');
+  // Funções antes do código principal (o Python precisa conhecer a função antes de chamar).
+  for (const fn of program.functions ?? []) {
+    owner = fn;
+    out.line(`def ${fn.name}(${fn.params.map((p) => p.name).join(', ')}):`);
+    out.indented(() => {
+      createArrays(fn.locals);
+      if (fn.body.length === 0 && !fn.locals.some((v) => v.dims)) out.line('pass');
+      fn.body.forEach(statement);
+    });
+    out.line('');
+    owner = null;
+  }
+  if (program.body.length === 0 && consts.length === 0 && arrays.length === 0 && !program.functions?.length) out.line('# (programa vazio)', null, true);
   program.body.forEach(statement);
+  while (out.lines.length > 0 && out.lines[out.lines.length - 1]!.text === '') out.lines.pop();
 
   const notes: string[] = [];
   if (usesIntOp(program, vars, ['/', '%'])) {

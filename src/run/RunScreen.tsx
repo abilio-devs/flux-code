@@ -151,6 +151,18 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
         </div>
       </section>
 
+      {exec.callStack.length > 1 && !exec.finished && (
+        <div className="run__stack" aria-label="Pilha de chamadas">
+          <span>Dentro de:</span>
+          {exec.callStack.map((name, i) => (
+            <span key={i}>
+              {i > 0 && '→ '}
+              <code>{name}</code>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="run__controls" role="toolbar" aria-label="Controles da execução">
         <button type="button" className="icon-btn run__ctl" aria-label="Recomeçar do início" onClick={restart} disabled={exec.status === 'ready'}>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">

@@ -22,9 +22,11 @@ export const BLOCK_INFO: Record<StatementKind, BlockInfo> = {
   switch: { name: 'Escolha', description: 'Um caminho para cada valor (menu de opções)', shape: 'decision' },
   break: { name: 'Pare', description: 'Sai da repetição na hora', shape: 'stop' },
   comment: { name: 'Comentário', description: 'Uma anotação que não executa', shape: 'note' },
+  call: { name: 'Chamar função', description: 'Roda uma função que você criou', shape: 'process' },
+  return: { name: 'Retorne', description: 'Sai da função devolvendo um valor', shape: 'terminal' },
 };
 
-export const BLOCK_ORDER: readonly StatementKind[] = ['read', 'write', 'assign', 'if', 'switch', 'while', 'for', 'dowhile', 'break', 'comment'];
+export const BLOCK_ORDER: readonly StatementKind[] = ['read', 'write', 'assign', 'if', 'switch', 'while', 'for', 'dowhile', 'break', 'call', 'return', 'comment'];
 
 export interface TypeInfo {
   label: string;
@@ -58,6 +60,9 @@ export interface Draft {
   text: string;
   /** Leia/Atribuição em vetor: a posição (uma por dimensão). */
   indices: (Expr | null)[];
+  /** Chamar função: qual função e os valores de cada parâmetro. */
+  fnId: string | null;
+  args: (Expr | null)[];
 }
 
 export function emptyDraft(kind: StatementKind, variables: readonly Variable[]): Draft {
@@ -75,6 +80,8 @@ export function emptyDraft(kind: StatementKind, variables: readonly Variable[]):
     cases: kind === 'switch' ? [{ values: [], body: [] }] : [],
     text: '',
     indices: [],
+    fnId: null,
+    args: [],
   };
 }
 
@@ -98,6 +105,10 @@ export function draftFromStatement(stmt: Statement): Draft {
       return { ...d, varId: stmt.varId, cases: stmt.cases };
     case 'comment':
       return { ...d, text: stmt.text };
+    case 'call':
+      return { ...d, fnId: stmt.fnId, args: stmt.args };
+    case 'return':
+      return { ...d, value: stmt.value ?? null };
     case 'break':
       return d;
   }
@@ -159,6 +170,12 @@ export function draftToStatement(d: Draft, id: string, base?: Statement): DraftR
       return { ok: true, stmt: { kind: 'switch', id, varId: d.varId, cases: d.cases, default: base?.kind === 'switch' ? base.default : [] } };
     case 'break':
       return { ok: true, stmt: { kind: 'break', id } };
+    case 'call':
+      if (!d.fnId) return missing('Escolha a função que vai ser chamada.');
+      if (d.args.some((a) => !a)) return missing('Preencha o valor de cada parâmetro da função.');
+      return { ok: true, stmt: { kind: 'call', id, fnId: d.fnId, args: d.args as Expr[] } };
+    case 'return':
+      return { ok: true, stmt: d.value ? { kind: 'return', id, value: d.value } : { kind: 'return', id } };
     case 'comment':
       if (d.text.trim() === '') return missing('Escreva o comentário.');
       return { ok: true, stmt: { kind: 'comment', id, text: d.text.trim() } };

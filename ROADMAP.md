@@ -118,14 +118,14 @@
 - [x] Os botões ⇄ Mover e ↑ ↓ continuam (nunca depender só de arrastar)
 - [x] **Área de trabalho** com **cartões** (`layoutWorkspace`): cada cartão tem o próprio fluxograma; com um cartão só, fica igual ao fluxograma de antes (sem moldura)
 - [x] Cartões se arrastam pelo cabeçalho e **grudam na grade** de 24 px (fundo pontilhado); posição salva em `program.cards` (com desfazer); botão "Organizar". Aparecem quando existirem funções (Fase 10)
-- [~] Formato do programa **versão 2**: campos novos opcionais (programas da versão 1 abrem sem mudança); o link/backup com funções e cartões entra na Fase 10
+- [x] Formato do programa **versão 2**: link/backup com funções e posição dos cartões; programas e links da versão 1 continuam abrindo
 
-## Fase 10 — Funções
-- [ ] Criar função (nome, parâmetros com tipo, tipo de retorno ou "vazio") como um cartão novo
-- [ ] Blocos **Chamar função** e **Retorne**; chamada também como ficha nas expressões
-- [ ] Variáveis locais × do programa (escopo) na faixa de variáveis de cada cartão
-- [ ] Execução: entrar e sair da função no passo a passo (o cartão da função acende), pilha de chamadas no teste de mesa, recursão com limite
-- [ ] Geradores (protótipos no C++, `def` no Python) + equivalência
+## Fase 10 — Funções ✅ (2026-11-28)
+- [x] Criar função (nome, parâmetros com tipo e "[ ]" para vetor, devolve um tipo ou "vazio") pelo botão "ƒ Função"; cada função é um cartão; tocar no cabeçalho edita
+- [x] Blocos **Chamar função** e **Retorne** (só dentro de função); ficha `ƒ media( )` e vírgula no teclado
+- [x] Escopo: cada função enxerga os parâmetros, as variáveis dela e as constantes; a faixa mostra as variáveis do cartão em foco
+- [x] Execução: entra e sai da função no passo a passo (Início/Fim do cartão acendem), barra "Dentro de: Programa principal → media", colunas de cada função no teste de mesa, recursão com limite de 200, vetor por referência, `e`/`ou` não chama a função à toa
+- [x] Geradores (Portugol com constantes fora do `inicio`, `def` no Python, protótipos no C++) + 5 programas de equivalência + exemplo "Média com funções"
 
 ## Fase 11 — Funções prontas
 - [ ] Matemática: potência, raiz quadrada, arredondar, valor absoluto

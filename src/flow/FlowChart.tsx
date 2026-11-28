@@ -49,6 +49,8 @@ interface Props {
   onMoveCard?(key: string, x: number, y: number): void;
   /** Botão "Organizar" (só aparece com mais de um cartão). */
   onArrange?(): void;
+  /** Toque no cabeçalho do cartão (sem arrastar). */
+  onCardClick?(key: string): void;
 }
 
 const NO_ERRORS: ReadonlySet<string> = new Set();
@@ -279,11 +281,15 @@ export function FlowChart(props: Props) {
 
     const endCardDrag = () => {
       const c = live.current.cardDrag;
+      const start = card;
       card = null;
       setCardDrag(null);
       suppressClick = true;
       setTimeout(() => (suppressClick = false), 400);
-      if (c) live.current.props.onMoveCard?.(c.key, c.x, c.y);
+      if (!c) return;
+      // Não saiu do lugar: foi um toque no cabeçalho.
+      if (start && c.x === start.origX && c.y === start.origY) live.current.props.onCardClick?.(c.key);
+      else live.current.props.onMoveCard?.(c.key, c.x, c.y);
     };
 
     const blockUnder = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-drag-stmt]')?.dataset.dragStmt : undefined);

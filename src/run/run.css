@@ -471,3 +471,26 @@
   color: var(--run-ink);
   font-weight: 700;
 }
+
+.trace__table th.trace__fn-col {
+  background: var(--loop-fill);
+}
+
+/* Pilha de chamadas: em qual função o programa está agora */
+.run__stack {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: var(--loop-fill);
+  color: var(--loop-ink);
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.run__stack code {
+  font-family: var(--font-code);
+  font-weight: 700;
+}

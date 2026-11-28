@@ -223,6 +223,43 @@ const notasDaTurma: Program = (() => {
   };
 })();
 
+const mediaComFuncoes: Program = (() => {
+  const b = builder('mf');
+  const a: Variable = { id: 'v_a', name: 'a', type: 'real' };
+  const bb: Variable = { id: 'v_b', name: 'b', type: 'real' };
+  const nota: Variable = { id: 'v_nota', name: 'nota', type: 'real' };
+  return {
+    version: 2,
+    name: 'Média com funções',
+    variables: [variable('n1', 'real'), variable('n2', 'real'), variable('m', 'real')],
+    body: [
+      b.leia('n1', 'Primeira nota: '),
+      b.leia('n2', 'Segunda nota: '),
+      b.atrib('m', { kind: 'call', fnId: 'f_media', args: [ref('n1'), ref('n2')] }),
+      b.escreva(txt('Média: '), ref('m')),
+      { kind: 'call', id: 'mf_chama', fnId: 'f_situacao', args: [ref('m')] },
+    ],
+    functions: [
+      {
+        id: 'f_media',
+        name: 'media',
+        returnType: 'real',
+        params: [a, bb],
+        locals: [],
+        body: [{ kind: 'return', id: 'mf_ret', value: op('/', { kind: 'group', inner: op('+', ref('a'), ref('b')) }, int(2)) }],
+      },
+      {
+        id: 'f_situacao',
+        name: 'mostrarSituacao',
+        returnType: null,
+        params: [nota],
+        locals: [],
+        body: [b.se(op('>=', ref('nota'), int(7)), [b.escreva(txt('Aprovado'))], [b.escreva(txt('Reprovado'))])],
+      },
+    ],
+  };
+})();
+
 export interface Example {
   program: Program;
   /** O que o exemplo ensina (aparece no cartão). */
@@ -241,4 +278,5 @@ export const EXAMPLES: readonly Example[] = [
   { program: fatorial, topic: 'Acumular dentro do Para', sampleInputs: ['5'] },
   { program: calculadora, topic: 'Menu com Escolha e Faça-enquanto', sampleInputs: ['1', '2', '3.5', '7', '2', '10', '4', '0'] },
   { program: notasDaTurma, topic: 'Vetor: guardar várias notas e comparar', sampleInputs: ['7', '5.5', '9', '3', '10'] },
+  { program: mediaComFuncoes, topic: 'Funções: uma calcula e devolve, a outra só mostra', sampleInputs: ['6', '9'] },
 ];

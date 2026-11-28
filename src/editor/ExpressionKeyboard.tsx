@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import type { BinaryOp, DataType, Expr, Variable } from '../core/ast';
+import type { BinaryOp, DataType, Expr, FunctionDef, Variable } from '../core/ast';
 import { quoteText } from '../core/format';
 import { exprToTokens, parseTokens, type ParseResult, type Token } from '../core/tokens';
 import { assignMessage, canAssign, inferType, varLookup, type VarLookup } from '../core/typecheck';
@@ -15,6 +15,8 @@ interface Props {
   /** Texto fixo antes das fichas, ex.: "media =". */
   prefix?: string;
   variables: readonly Variable[];
+  /** Funções que devolvem valor (aparecem como fichas). */
+  functions?: readonly FunctionDef[];
   initial: Expr | null;
   expect?: Expectation;
   onDone(expr: Expr): void;
@@ -69,7 +71,29 @@ function tokenLabel(t: Token, vars: VarLookup): string {
       return '[';
     case 'rbracket':
       return ']';
+    case 'call':
+      return vars.fns?.get(t.fnId)?.name ?? '???';
+    case 'comma':
+      return ',';
   }
+}
+
+/** A chamada de função aberta mais de dentro (e em qual valor dela o aluno está). */
+function openCall(tokens: readonly Token[]): { fnId: string; arg: number } | null {
+  const stack: ({ fnId: string; arg: number } | null)[] = [];
+  let pendingCall: string | null = null;
+  for (const t of tokens) {
+    if (t.kind === 'call') pendingCall = t.fnId;
+    else if (t.kind === 'lparen') {
+      stack.push(pendingCall ? { fnId: pendingCall, arg: 0 } : null);
+      pendingCall = null;
+    } else if (t.kind === 'rparen') stack.pop();
+    else if (t.kind === 'comma') {
+      const top = stack[stack.length - 1];
+      if (top) top.arg++;
+    }
+  }
+  return stack[stack.length - 1] ?? null;
 }
 
 /** Quantos "[" estão abertos e de qual vetor é o mais recente (para o botão "]" e a matriz). */
@@ -131,8 +155,8 @@ function statusOf(parsed: ParseResult, vars: VarLookup, expect?: Expectation): {
  * Teclado de fichas: o aluno monta a expressão tocando em variáveis, números e
  * operadores. O teclado do celular só aparece para escrever um texto.
  */
-export function ExpressionKeyboard({ title, prefix, variables, initial, expect, onDone, onCancel }: Props) {
-  const vars = useMemo(() => varLookup(variables), [variables]);
+export function ExpressionKeyboard({ title, prefix, variables, functions = [], initial, expect, onDone, onCancel }: Props) {
+  const vars = useMemo(() => varLookup(variables, functions), [variables, functions]);
   const [tokens, setTokens] = useState<Token[]>(() => (initial ? exprToTokens(initial) : []));
   const [tab, setTab] = useState<Tab>(expect?.type === 'logico' ? 'comparar' : 'contas');
   const [textDraft, setTextDraft] = useState<string | null>(null);
@@ -142,7 +166,16 @@ export function ExpressionKeyboard({ title, prefix, variables, initial, expect, 
   const status = statusOf(parsed, vars, expect);
 
   const push = (t: Token) => setTokens((ts) => [...ts, t]);
-  const pushVar = (v: Variable) => setTokens((ts) => (v.dims ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
+  const call = openCall(tokens);
+  /** O valor atual da chamada aberta é um parâmetro vetor? (aí vai o vetor inteiro, sem posição) */
+  const wantsWholeArray = (() => {
+    if (!call) return false;
+    const fn = vars.fns?.get(call.fnId);
+    return !!fn?.params[call.arg]?.dims;
+  })();
+  const pushVar = (v: Variable) =>
+    setTokens((ts) => (v.dims && !wantsWholeArray ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
+  const pushCall = (fn: FunctionDef) => setTokens((ts) => [...ts, { kind: 'call', fnId: fn.id }, { kind: 'lparen' }]);
   const closeBracket = () =>
     setTokens((ts) => {
       const next: Token[] = [...ts, { kind: 'rbracket' }];
@@ -246,12 +279,24 @@ export function ExpressionKeyboard({ title, prefix, variables, initial, expect, 
                   ]
                 </button>
               )}
+              {call && (
+                <button type="button" className="key key--accent key--close" aria-label="Vírgula: próximo valor da função" onClick={() => push({ kind: 'comma' })}>
+                  ,
+                </button>
+              )}
               {variables.length === 0 && <span className="keyboard__empty">Ainda não há variáveis.</span>}
               {variables.map((v) => (
                 <button key={v.id} type="button" className="key key--var" aria-label={v.dims ? `Vetor ${v.name} (escolha a posição)` : `Variável ${v.name}`} onClick={() => pushVar(v)}>
-                  {v.dims ? `${v.name}[ ]` : v.name}
+                  {v.dims && !wantsWholeArray ? `${v.name}[ ]` : v.name}
                 </button>
               ))}
+              {functions
+                .filter((fn) => fn.returnType)
+                .map((fn) => (
+                  <button key={fn.id} type="button" className="key key--fn" aria-label={`Função ${fn.name}`} onClick={() => pushCall(fn)}>
+                    ƒ {fn.name}( )
+                  </button>
+                ))}
             </div>
 
             <div className="seg" role="tablist" aria-label="Tipo de operador">

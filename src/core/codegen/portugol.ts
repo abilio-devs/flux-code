@@ -1,5 +1,5 @@
 /** Gerador de Portugol no estilo do Portugol Studio / Portugol Webstudio. */
-import type { Expr, Program, Statement } from '../ast';
+import { allVariables, type Expr, type Program, type Statement, type Variable } from '../ast';
 import { formatExpr, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { Writer, type GeneratedCode } from './common';
@@ -17,10 +17,11 @@ function writeArgs(parts: Expr[], newline: boolean, vars: VarLookup): string {
 }
 
 export function generatePortugol(program: Program): GeneratedCode {
-  const vars = varLookup(program.variables);
+  const vars = varLookup(allVariables(program), program.functions ?? []);
   const out = new Writer();
   const fx = (e: Expr) => formatExpr(e, vars);
   const name = (id: string) => vars.get(id)?.name ?? '???';
+  const callText = (fnId: string, args: Expr[]) => `${vars.fns?.get(fnId)?.name ?? '???'}(${args.map(fx).join(', ')})`;
   const target = (id: string, indices?: Expr[]) => `${name(id)}${(indices ?? []).map((i) => `[${fx(i)}]`).join('')}`;
 
   const statement = (s: Statement): void => {
@@ -86,18 +87,42 @@ export function generatePortugol(program: Program): GeneratedCode {
       case 'comment':
         out.line(`// ${s.text}`, s.id);
         break;
+      case 'call':
+        out.line(`${callText(s.fnId, s.args)}`, s.id);
+        break;
+      case 'return':
+        out.line(s.value ? `retorne ${fx(s.value)}` : 'retorne', s.id);
+        break;
     }
   };
 
+  const decl = (v: Variable) => `${v.type} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`;
+  const consts = program.variables.filter((v) => v.constValue);
+  const locals = program.variables.filter((v) => !v.constValue);
+
   out.line('programa {', null, true);
   out.indented(() => {
+    // Constantes ficam fora das funções: todas enxergam.
+    for (const v of consts) out.line(`const ${v.type} ${v.name} = ${fx(v.constValue!)}`);
+    if (consts.length > 0) out.line('');
     out.line('funcao inicio() {', null, true);
     out.indented(() => {
-      for (const v of program.variables) out.line(v.constValue ? `const ${v.type} ${v.name} = ${fx(v.constValue)}` : `${v.type} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`);
-      if (program.variables.length > 0 && program.body.length > 0) out.line('');
+      for (const v of locals) out.line(decl(v));
+      if (locals.length > 0 && program.body.length > 0) out.line('');
       program.body.forEach(statement);
     });
     out.line('}', null, true);
+    for (const fn of program.functions ?? []) {
+      out.line('');
+      const params = fn.params.map((p) => `${p.type} ${p.name}${p.dims ? '[]' : ''}`).join(', ');
+      out.line(`funcao ${fn.returnType ?? 'vazio'} ${fn.name}(${params}) {`);
+      out.indented(() => {
+        for (const v of fn.locals) out.line(decl(v));
+        if (fn.locals.length > 0 && fn.body.length > 0) out.line('');
+        fn.body.forEach(statement);
+      });
+      out.line('}');
+    }
   });
   out.line('}', null, true);
 

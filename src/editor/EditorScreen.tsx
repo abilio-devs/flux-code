@@ -5,6 +5,7 @@ import {
   deleteStatement,
   deleteVariable,
   addFunction,
+  breakAllowedAt,
   deleteFunction,
   functionUsage,
   locate,
@@ -161,6 +162,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             'VARIÁVEIS'
           )}
         </span>
+        <div className="vars-strip__row">
         <div className="chips chips--scroll">
           {stripVars.map((v) => (
             <button
@@ -174,7 +176,9 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
               <span className="chip__type">{v.constValue ? `const ${v.type}` : `${v.type}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`}</span>
             </button>
           ))}
-          <button type="button" className="chip chip--new" onClick={() => setPanel({ kind: 'variable', varId: null })}>
+        </div>
+        <div className="chips vars-strip__actions">
+          <button type="button" className="chip chip--new" aria-label="Nova variável" onClick={() => setPanel({ kind: 'variable', varId: null })}>
             <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" className="stroke-icon">
               <path d="M6 1.5v9M1.5 6h9" />
             </svg>
@@ -183,6 +187,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           <button type="button" className="chip chip--new vars-strip__fn" onClick={() => openFunction(null)}>
             ƒ Função
           </button>
+        </div>
         </div>
       </section>
 
@@ -220,6 +225,11 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             </button>
           </div>
         )}
+        {program.body.length === 0 && activeCard === MAIN && panel.kind === 'none' && (
+          <p className="empty-hint" role="status">
+            Toque no <b>+</b> para colocar o primeiro bloco.
+          </p>
+        )}
         {issues.length > 0 && !moving && (
           <button type="button" className="issues-pill" onClick={openFirstIssue}>
             <span aria-hidden="true" className="issues-pill__icon">!</span>
@@ -229,7 +239,13 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
       </div>
 
       {panel.kind === 'picker' && (
-        <BlockPicker exclude={newBlockOwner === MAIN ? ['return'] : []} onClose={close} onPick={(stmtKind) => setPanel({ kind: 'new-block', at: panel.at, stmtKind, key: newId() })} />
+        <BlockPicker
+          exclude={[
+            ...(newBlockOwner === MAIN ? (['return'] as const) : []),
+            ...(breakAllowedAt(program, panel.at) ? [] : (['break'] as const)),
+            ...(functions.length === 0 ? (['call'] as const) : []),
+          ]}
+          onClose={close} onPick={(stmtKind) => setPanel({ kind: 'new-block', at: panel.at, stmtKind, key: newId() })} />
       )}
 
       {panel.kind === 'new-block' && (
@@ -259,8 +275,10 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           mode={{ kind: 'edit', stmt: editing.stmt }}
           canMoveUp={editing.index > 0}
           canMoveDown={editing.index < editing.listLength - 1}
+          problems={issues.filter((i) => i.blockId === editing.stmt.id).map((i) => i.message)}
           onSave={(stmt) => {
-            apply((p) => replaceStatement(p, stmt));
+            // "Pronto" sem mudança não gasta um passo do Desfazer.
+            if (JSON.stringify(stmt) !== JSON.stringify(editing.stmt)) apply((p) => replaceStatement(p, stmt));
             close();
           }}
           onDelete={() => {

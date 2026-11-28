@@ -1,14 +1,14 @@
 import type { StatementKind } from '../core/ast';
 import { Shape } from '../flow/Shape';
 import { BLOCK_INFO, BLOCK_ORDER } from './blocks';
-import { Sheet } from './Sheet';
+import { PanelHeader, Sheet } from './Sheet';
 
 /** Painel "Inserir bloco": todos os tipos de bloco em cartões. */
 export function BlockPicker({ onPick, onClose, exclude = [] }: { onPick(kind: StatementKind): void; onClose(): void; exclude?: readonly StatementKind[] }) {
   return (
     <Sheet label="Inserir bloco" onClose={onClose}>
+      <PanelHeader title="Inserir bloco" onClose={onClose} />
       <div className="panel__intro">
-        <h2>Inserir bloco</h2>
         <p>Escolha o que o programa vai fazer neste ponto.</p>
       </div>
       <div className="picker">
@@ -23,9 +23,6 @@ export function BlockPicker({ onPick, onClose, exclude = [] }: { onPick(kind: St
           );
         })}
       </div>
-      <button type="button" className="btn btn--soft btn--block" onClick={onClose}>
-        Cancelar
-      </button>
     </Sheet>
   );
 }

@@ -120,14 +120,14 @@ button.flow__node:focus-visible {
 .shape--process > * { fill: var(--proc-fill); stroke: var(--proc-stroke); }
 .shape--decision > * { fill: var(--dec-fill); stroke: var(--dec-stroke); }
 .shape--loop > * { fill: var(--loop-fill); stroke: var(--loop-stroke); }
-.shape--stop > * { fill: #fde2e2; stroke: #c8322f; }
+.shape--stop > * { fill: #efe6ff; stroke: #5a2fa8; }
 .shape--note > * { fill: #fffbe6; stroke: #b8a24a; stroke-dasharray: 4 3; }
 
 .flow__node--io { color: var(--io-ink); }
 .flow__node--process { color: var(--proc-ink); }
 .flow__node--decision { color: var(--dec-ink); }
 .flow__node--loop { color: var(--loop-ink); }
-.flow__node--stop { color: #8a1c1c; }
+.flow__node--stop { color: #3e2475; }
 .flow__node--note { color: #5c4d10; font-style: italic; }
 .flow__node--note .flow__sub { font-size: 12.5px; opacity: 1; }
 

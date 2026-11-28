@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addVariable,
+  breakAllowedAt,
   countInside,
   deleteStatement,
   deleteVariable,
@@ -138,4 +139,17 @@ describe('moveStatementTo (mover para qualquer lugar)', () => {
     expect(ids((p.body[0] as WhileStmt).body)).toEqual(['a', 'b']);
     expect((p.body[2] as IfStmt).then).toEqual([]);
   });
+});
+
+describe('breakAllowedAt (seletor só oferece o Pare onde ele funciona)', () => {
+  const brk = { kind: 'break' as const, id: 'p' };
+  const inIf = { kind: 'if' as const, id: 'se', cond: { kind: 'bool' as const, value: true }, then: [brk], else: [] };
+  const loop = { kind: 'while' as const, id: 'laco', cond: { kind: 'bool' as const, value: true }, body: [inIf] };
+  const sw = { kind: 'switch' as const, id: 'esc', varId: 'x', cases: [{ values: [{ kind: 'int' as const, value: 1 }], body: [] }], default: [] };
+  const prog: Program = { version: 1, name: 't', variables: [{ id: 'x', name: 'x', type: 'inteiro' }], body: [loop, sw] };
+
+  it('fora de repetição: não', () => expect(breakAllowedAt(prog, { parentId: null, branch: 'body' })).toBe(false));
+  it('no corpo da repetição: sim', () => expect(breakAllowedAt(prog, { parentId: 'laco', branch: 'body' })).toBe(true));
+  it('num Se dentro da repetição: sim', () => expect(breakAllowedAt(prog, { parentId: 'se', branch: 'then' })).toBe(true));
+  it('direto num caso do Escolha: não', () => expect(breakAllowedAt(prog, { parentId: 'esc', branch: 'case:0' })).toBe(false));
 });

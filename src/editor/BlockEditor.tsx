@@ -29,6 +29,8 @@ interface Props {
   /** Cria a variável no programa e devolve o id dela. */
   onCreateVariable(name: string, type: DataType, constValue?: Expr, dims?: number[]): string;
   onClose(): void;
+  /** Problemas que a validação achou neste bloco (o "!" do fluxograma). */
+  problems?: string[];
 }
 
 type ExprField = 'value' | 'cond' | 'from' | 'to';
@@ -45,7 +47,7 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   comment: 'O comentário não executa: serve para explicar o seu raciocínio. Ele aparece no código gerado.',
 };
 
-export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose }: Props) {
+export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose, problems = [] }: Props) {
   const scopeVars = useMemo(() => scopeVariables(program, owner), [program, owner]);
   const functions = useMemo(() => program.functions ?? [], [program.functions]);
   const fn = functions.find((f) => f.id === owner) ?? null;
@@ -196,6 +198,11 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
           doneDisabled={!result.ok}
         />
         <div className="panel__body">
+          {problems.map((msg) => (
+            <p key={msg} className="status status--err" role="alert">
+              {msg}
+            </p>
+          ))}
           {(kind === 'read' || kind === 'assign') && (
             <VarPicker
               label={kind === 'read' ? 'Guardar o valor digitado em' : 'Guardar o resultado em'}

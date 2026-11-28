@@ -131,7 +131,7 @@ export function FlowChart(props: Props) {
     const vp = viewportRef.current;
     const first = workspace.cards[0];
     if (!vp || !first || first.w <= vp.clientWidth) return;
-    const fit = Math.max(0.7, clampScale(vp.clientWidth / first.w));
+    const fit = Math.max(0.9, clampScale(vp.clientWidth / first.w));
     scaleRef.current = fit;
     setScale(fit);
     // Só na abertura.
@@ -165,9 +165,11 @@ export function FlowChart(props: Props) {
     const w = n.w * s;
     const h = n.h * s;
     const pad = 16;
+    // A pílula do zoom fica no pé do quadro: ela não pode cobrir o bloco.
+    const usableH = Math.max(h, vp.clientHeight - 64);
     let x = vp.scrollLeft;
     let y = vp.scrollTop;
-    if (top < y + pad || top + h > y + vp.clientHeight - pad) y = top - (vp.clientHeight - h) / 2;
+    if (top < y + pad || top + h > y + usableH - pad) y = top - (usableH - h) / 2;
     if (left < x + pad || left + w > x + vp.clientWidth - pad) x = left - (vp.clientWidth - w) / 2;
     x = Math.max(0, x);
     y = Math.max(0, y);

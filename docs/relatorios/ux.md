@@ -190,6 +190,8 @@ Ordem por **impacto ÷ esforço**. "Escopo" diz se cabe no MVP (CLAUDE.md §2) o
 
 ## 4. Quick wins (menos de 1 hora cada, sem mexer no núcleo)
 
+> **2026-11-28: aplicados.** Exceção no item 9: o título do cartão continua `funcao real media(...)` (é a sintaxe do Portugol que o aluno vai escrever) e o bloco continua "Chamar função". O balão do programa vazio ficou abaixo do Fim, para não cobrir o "+".
+
 1. **`--edge: #7a8191`** em `src/index.css:26` → setas legíveis (P16).
 2. **Pare com cor própria**: trocar `src/flow/flow.css:123` e `:130` por roxo escuro (ex.: preenchimento `#efe6ff`, borda `#5a2fa8`, texto `#3e2475`) (P7).
 3. **Mostrar os problemas do bloco no painel**: passar a lista de `issues` daquele `blockId` ao `BlockEditor` e renderizar com `status--err` no topo (P5).

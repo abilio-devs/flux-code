@@ -5,6 +5,7 @@
 import {
   MAIN,
   forEachExpr,
+  isLoop,
   programBodies,
   type Expr,
   type FunctionDef,
@@ -157,6 +158,23 @@ export function ownerOf(program: Program, ref: ListRef): string | null {
   if (ref.parentId === null) return MAIN;
   if (ref.branch === 'fn') return ref.parentId;
   return locate(program, ref.parentId)?.owner ?? null;
+}
+
+/**
+ * Um Pare colocado nesta lista funcionaria? Só dentro de uma repetição, e não
+ * direto num caso do Escolha (lá cada caso já termina sozinho). Mesma regra do
+ * `checkBreaks` da validação: o seletor de blocos usa isto para nem oferecer o Pare.
+ */
+export function breakAllowedAt(program: Program, ref: ListRef): boolean {
+  let at: ListRef = ref;
+  for (;;) {
+    if (at.parentId === null || at.branch === 'fn') return false;
+    const parent = locate(program, at.parentId);
+    if (!parent) return false;
+    if (isLoop(parent.stmt)) return true;
+    if (parent.stmt.kind === 'switch') return false;
+    at = parent.ref;
+  }
 }
 
 export function insertStatement(program: Program, at: InsertAt, stmt: Statement): Program {

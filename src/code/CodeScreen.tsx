@@ -135,7 +135,7 @@ export function CodeScreen({ program, language, onLanguage, runningKey, onGoToRu
               <b>▶ Executando:</b> a linha verde é a do bloco atual.
             </span>
             <button type="button" className="btn btn--small btn--soft" onClick={onGoToRun}>
-              Voltar
+              Voltar para a execução
             </button>
           </div>
         )}

@@ -147,6 +147,16 @@ export function FlowChart(props: Props) {
     anchor.current = null;
   }, [scale]);
 
+  // Quando o quadro muda de tamanho (ex.: o teclado do Leia abre), confere de novo se o bloco atual está à vista.
+  const [viewportSize, setViewportSize] = useState(0);
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setViewportSize(vp.clientHeight * 10_000 + vp.clientWidth));
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, []);
+
   // Rola até o bloco em execução quando ele sai da parte visível.
   useEffect(() => {
     const vp = viewportRef.current;
@@ -178,7 +188,7 @@ export function FlowChart(props: Props) {
     vp.scrollTo({ left: x, top: y, behavior: reduce ? 'auto' : 'smooth' });
     // sideMargin lê refs: não precisa estar nas dependências.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, workspace]);
+  }, [activeKey, workspace, viewportSize]);
 
   // Gestos: pinça e Ctrl+roda (zoom), arrastar bloco (toque longo ou mouse) e arrastar cartão.
   // Listeners nativos porque precisam de preventDefault (os do React são "passivos").
@@ -445,6 +455,7 @@ export function FlowChart(props: Props) {
   };
 
   const sizer: CSSProperties = { width: workspace.width * scale, height: workspace.height * scale };
+  const insertScale = scale < 1 ? 1 / scale : 1;
   const canvas: CSSProperties = { width: workspace.width, height: workspace.height, transform: `scale(${scale})` };
   const showInserts = drag !== null || !!onInsert;
 
@@ -516,7 +527,8 @@ export function FlowChart(props: Props) {
                           key={ins.key}
                           type="button"
                           className={`flow__insert${drag?.target?.key === ins.key ? ' is-magnet' : ''}`}
-                          style={{ left: ins.x, top: ins.y }}
+                          // Compensa o zoom: o "+" continua com 44 px de toque mesmo com o desenho pequeno.
+                          style={{ left: ins.x, top: ins.y, transform: insertScale === 1 ? undefined : `scale(${insertScale})` }}
                           aria-label={moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}
                           tabIndex={drag ? -1 : undefined}
                           onClick={() => onInsert?.(ins.at)}

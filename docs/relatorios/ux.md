@@ -40,25 +40,25 @@ Nenhum desses pontos exige mudar a arquitetura. A maior parte é CSS ou poucas l
 
 Severidade: **alta** = faz o aluno perder trabalho, travar ou desistir; **média** = atrasa ou confunde, mas ele segue; **baixa** = acabamento.
 
-### P1. Tocar fora do painel apaga o bloco em edição, e o "Pronto" muda de lugar (alta)
+### P1. Tocar fora do painel apaga o bloco em edição, e o "Pronto" muda de lugar (alta) — ✅ corrigido em 2026-11-28
 - **Tela:** Montar → painel do bloco (Leia, Atribuição, Escreva...), painel de variável e painel de função.
 - **Evidência:** no Leia, o painel começa com a dica "Escolha em qual variável guardar o valor digitado." e o **Pronto em y=560**. Depois de tocar na variável `a`, a dica some, o painel encolhe e o **Pronto vai para y=614**. O toque seguinte em y=560 caiu no fundo escuro e **o bloco sumiu sem aviso** (precisei refazer). Código: `src/editor/Sheet.tsx:34-36` fecha ao tocar fora (`onClose`), e `PanelHeader` chama o X de "Fechar sem salvar" (`Sheet.tsx:77`).
 - **Impacto:** o aluno "faz tudo certo" e o bloco não aparece. Ele não sabe o que houve e repete a tarefa, ou desiste. Em sala, com 30 alunos, vira "professor, sumiu!".
 - **Recomendação:** (a) quando o rascunho foi mexido, tocar fora **não descarta**: ou salva (se for válido), ou pergunta "Descartar este bloco?" com "Continuar editando" em destaque; (b) dar ao painel uma **altura mínima estável**, ou reservar a linha da dica sempre (com `visibility` em vez de remover), para que nada se mova ao escolher a variável.
 
-### P2. Na tela Executar, o botão Passo e o fluxograma mudam de lugar a cada Leia (alta)
+### P2. Na tela Executar, o botão Passo e o fluxograma mudam de lugar a cada Leia (alta) — ✅ corrigido em 2026-11-28
 - **Tela:** Executar.
 - **Evidência:** antes do Leia, **Passo em y=492** e fluxograma com ~330 px de altura. Com o teclado do Leia aberto, **Passo em y=329** e o fluxograma com **~150-180 px**. A explicação do passo também varia de 1 a 3 linhas (`run.css:26-28`, `min-height: 64px; max-height: 112px`), o que empurra os controles. A parte de baixo ganha a classe `is-input` (`RunScreen.tsx:204`) e cresce.
 - **Impacto:** o ritmo do passo a passo é "toca, olha, toca, olha". Se o botão foge, o aluno toca na aba Console ou no teste de mesa. Com 150 px de fluxograma, ele não vê o bloco Leia que pediu o valor, e esse é o momento em que mais precisa ligar a entrada ao bloco.
 - **Recomendação:** fixar a **altura da faixa de explicação** (ex.: 3 linhas, com rolagem interna) e manter a **barra de controles ancorada logo acima da barra de abas** (posição fixa a partir de baixo). O teclado do Leia pode **substituir** a área do console/teste de mesa em vez de empilhar sobre ela. Assim o fluxograma mantém a mesma altura nos dois estados.
 
-### P3. O controle de zoom cobre o bloco que está executando (alta)
+### P3. O controle de zoom cobre o bloco que está executando (alta) — ✅ corrigido em 2026-11-28
 - **Telas:** Executar e Código (também no Montar, sobre os últimos blocos).
 - **Evidência:** capturas no passo 5 ("Escreva "Soma: ", soma") e no Leia do exemplo da média: o bloco destacado em laranja fica **atrás da pílula "− 100% +"**. A rolagem automática (`src/flow/FlowChart.tsx:150-176`) centraliza o bloco usando a altura inteira do quadro (`vp.clientHeight`), sem descontar os 56 px da pílula (`flow.css:252-262`). Ela também só roda quando muda o bloco ativo (`[activeKey, workspace]`), não quando o quadro encolhe por causa do teclado do Leia.
 - **Impacto:** o destaque do bloco atual é o elo entre o fluxograma e a execução. Coberto, o aluno perde o fio.
 - **Recomendação:** (a) na rolagem automática, usar como área útil `clientHeight - 64` (ou centralizar no terço de cima); (b) repetir a rolagem quando o tamanho do quadro mudar (`ResizeObserver`); (c) no Executar e no Código, encolher o zoom para dois botões verticais pequenos no canto **superior** direito, ou escondê-lo enquanto a execução roda.
 
-### P4. Texto dos blocos e alvos do "+" pequenos demais no zoom inicial (alta)
+### P4. Texto dos blocos e alvos do "+" pequenos demais no zoom inicial (alta) — ✅ corrigido em 2026-11-28
 - **Tela:** Montar (e Executar/Código ao diminuir o zoom).
 - **Evidência:** o exemplo "Média das notas" abre em **78%**: o código do bloco fica com 14 px × 0,78 ≈ **11 px**, a pergunta do Leia com 11 px × 0,78 ≈ **8,6 px**, os rótulos Sim/Não com ~9 px, e **os 9 botões "+" medem 34 × 34 px** (o alvo de 44 px de `flow.css:204-208` encolhe junto com o zoom). No exemplo com funções, a 51%, os "+" ficam com ~22 px e o título do cartão ("funcao real media(real a, real...") fica ilegível e cortado.
 - **Impacto:** em Android de entrada (tela de 5,5" a 6", às vezes 720p), 8-11 px é ilegível para muitos alunos, e o "+" de 34 px causa toques errados em blocos vizinhos (o toque abre o editor do bloco em vez de inserir).

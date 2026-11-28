@@ -577,3 +577,22 @@
   outline: 2px solid var(--accent);
   border-radius: 8px;
 }
+
+/* Tocou fora com o painel mexido: balança e avisa (o trabalho não se perde). */
+.panel__nudge {
+  margin: 0 12px 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+  animation: panel-nudge 320ms ease-in-out;
+}
+@keyframes panel-nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel__nudge { animation: none; }
+}

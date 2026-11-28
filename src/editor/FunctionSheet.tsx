@@ -22,7 +22,8 @@ interface Props {
 export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClose }: Props) {
   const [name, setName] = useState(editing?.name ?? '');
   const [returnType, setReturnType] = useState<DataType | null>(editing ? editing.returnType : 'inteiro');
-  const [params, setParams] = useState<Variable[]>(editing?.params ?? []);
+  const [initialParams] = useState<Variable[]>(() => editing?.params ?? []);
+  const [params, setParams] = useState<Variable[]>(initialParams);
   const nameId = useId();
 
   const others: Variable[] = [
@@ -43,7 +44,11 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
   };
 
   return (
-    <Sheet label={editing ? `Editar função ${editing.name}` : 'Nova função'} onClose={onClose}>
+    <Sheet
+      label={editing ? `Editar função ${editing.name}` : 'Nova função'}
+      onClose={onClose}
+      dirty={name !== (editing?.name ?? '') || returnType !== (editing ? editing.returnType : 'inteiro') || params !== (editing?.params ?? initialParams)}
+    >
       <PanelHeader title={editing ? 'Editar função' : 'Nova função'} onClose={onClose} onDone={save} doneDisabled={blocked} />
       <div className="panel__body">
         <div className="field">

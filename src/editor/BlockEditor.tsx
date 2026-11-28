@@ -53,7 +53,8 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
   const fn = functions.find((f) => f.id === owner) ?? null;
   const kind = mode.kind === 'new' ? mode.stmtKind : mode.stmt.kind;
   const info = BLOCK_INFO[kind];
-  const [draft, setDraft] = useState<Draft>(() => (mode.kind === 'new' ? emptyDraft(kind, scopeVars) : draftFromStatement(mode.stmt)));
+  const [initialDraft] = useState<Draft>(() => (mode.kind === 'new' ? emptyDraft(kind, scopeVars) : draftFromStatement(mode.stmt)));
+  const [draft, setDraft] = useState<Draft>(initialDraft);
   const [editing, setEditing] = useState<ExprTarget | null>(null);
   const [newVar, setNewVar] = useState<{ presetType?: DataType } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -189,7 +190,7 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
 
   return (
     <>
-      <Sheet label={`Bloco ${info.name}`} onClose={onClose}>
+      <Sheet label={`Bloco ${info.name}`} onClose={onClose} dirty={draft !== initialDraft}>
         <PanelHeader
           title={info.name}
           icon={<Shape shape={info.shape} w={30} h={18} className="shape--mini" />}
@@ -501,7 +502,12 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
 
           {HINTS[kind] && <p className="field__hint">{HINTS[kind]}</p>}
 
-          {!result.ok && <p className="status status--neutral">{result.missing}</p>}
+          {/* Sempre uma linha de estado: o painel não encolhe (e o Pronto não foge do dedo) quando o bloco fica completo. */}
+          {!result.ok ? (
+            <p className="status status--neutral">{result.missing}</p>
+          ) : (
+            warnings.length === 0 && <p className="status status--ok">Tudo certo: toque em Pronto.</p>
+          )}
           {warnings.map((w, i) => (
             <p key={i} className="status status--warn" role="status">
               {w}

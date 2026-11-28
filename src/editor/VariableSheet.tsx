@@ -64,7 +64,11 @@ export function VariableSheet({ variables, editing, usage, presetType, onSave, o
   );
 
   return (
-    <Sheet label={editing ? `Editar variável ${editing.name}` : 'Nova variável'} onClose={onClose}>
+    <Sheet
+      label={editing ? `Editar variável ${editing.name}` : 'Nova variável'}
+      onClose={onClose}
+      dirty={name !== (editing?.name ?? '') || type !== (editing?.type ?? presetType ?? 'inteiro') || isConst !== (editing?.constValue !== undefined) || constValue !== (editing?.constValue ?? null) || shape !== (!editing?.dims ? 'single' : editing.dims.length === 1 ? 'vector' : 'matrix')}
+    >
       <PanelHeader title={editing ? 'Editar variável' : 'Nova variável'} onClose={onClose} onDone={save} doneDisabled={issue !== null || missingValue} />
       <div className="panel__body">
         <div className="field">

@@ -163,6 +163,19 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
         </div>
       )}
 
+      <section className={`run__bottom${waiting ? ' is-input' : ''}`}>
+        <div className="run__tabs" role="tablist" aria-label="Resultado">
+          <button type="button" role="tab" aria-selected={view === 'console'} className={view === 'console' ? 'is-on' : ''} onClick={() => setView('console')}>
+            Console
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'mesa'} className={view === 'mesa' ? 'is-on' : ''} onClick={() => setView('mesa')}>
+            Teste de mesa
+          </button>
+        </div>
+        {view === 'console' ? <ConsoleView exec={exec} version={version} /> : <TraceTable exec={exec} version={version} />}
+        {waiting && exec.input && view === 'console' && <InputPanel key={`${exec.stepCount}-${exec.input.blockId}`} request={exec.input} onSubmit={submit} />}
+      </section>
+      {/* Controles sempre no pé da tela: o Passo não foge do dedo quando o Leia abre o teclado. */}
       <div className="run__controls" role="toolbar" aria-label="Controles da execução">
         <button type="button" className="icon-btn run__ctl" aria-label="Recomeçar do início" onClick={restart} disabled={exec.status === 'ready'}>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
@@ -177,7 +190,7 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
           </svg>
           Passo
         </button>
-        <button type="button" className="btn btn--primary run__play" onClick={isRunning ? () => setPlaying(false) : play}>
+        <button type="button" className="btn btn--primary run__play" onClick={isRunning ? () => setPlaying(false) : play} disabled={waiting && !isRunning}>
           {isRunning ? (
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="fill-icon">
               <rect x="6" y="5" width="4" height="14" rx="1" />
@@ -201,18 +214,6 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
         </button>
       </div>
 
-      <section className={`run__bottom${waiting ? ' is-input' : ''}`}>
-        <div className="run__tabs" role="tablist" aria-label="Resultado">
-          <button type="button" role="tab" aria-selected={view === 'console'} className={view === 'console' ? 'is-on' : ''} onClick={() => setView('console')}>
-            Console
-          </button>
-          <button type="button" role="tab" aria-selected={view === 'mesa'} className={view === 'mesa' ? 'is-on' : ''} onClick={() => setView('mesa')}>
-            Teste de mesa
-          </button>
-        </div>
-        {view === 'console' ? <ConsoleView exec={exec} version={version} /> : <TraceTable exec={exec} version={version} />}
-        {waiting && exec.input && view === 'console' && <InputPanel key={`${exec.stepCount}-${exec.input.blockId}`} request={exec.input} onSubmit={submit} />}
-      </section>
     </div>
   );
 }

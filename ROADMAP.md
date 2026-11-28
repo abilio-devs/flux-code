@@ -140,7 +140,7 @@ Relatórios em `docs/relatorios/bugs.md` (19 bugs) e `docs/relatorios/ux.md` (20
 - [x] Bugs altos 1 a 5: percorredor único de expressões (`subExprs`/`someExpr`/`forEachExpr` no `ast.ts`), bibliotecas das constantes, Para → `while` no Python com vetor/chamada, função usada dentro de função pronta não pode ser apagada, parâmetro usado não pode sair, link/backup com referência apagada abre assim mesmo
 - [ ] Bugs médios (6 a 13) e baixos (14 a 19)
 - [x] Quick wins de UX (11 de 12; o cabeçalho "funcao ..." do cartão continua em Portugol, de propósito)
-- [ ] Problemas de UX de severidade alta (painel que fecha sozinho, botão Passo que pula, zoom cobrindo o bloco, zoom inicial pequeno)
+- [x] Problemas de UX de severidade alta (P1 a P4): painel mexido não fecha ao tocar fora, controles do Executar fixos no pé da tela, rolagem que desvia do zoom e refaz ao mudar o tamanho, "+" com 44 px em qualquer zoom
 
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)
 - [ ] Exercícios com correção automática

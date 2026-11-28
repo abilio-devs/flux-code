@@ -3,7 +3,8 @@ import { CodeScreen } from './code/CodeScreen';
 import { emptyProgram, newId, type Program } from './core/ast';
 import type { CodeLanguage } from './core/codegen';
 import type { Example } from './core/examples';
-import { decodeProgram, readShareHash } from './core/share';
+import { Execution } from './core/interpreter';
+import { decodeBackup, decodeProgram, encodeBackup, readShareHash } from './core/share';
 import { EditorScreen, type SaveState } from './editor/EditorScreen';
 import { historyReducer, initHistory } from './editor/history';
 import { ProgramsScreen } from './programs/ProgramsScreen';
@@ -64,6 +65,9 @@ export function App() {
   const [sharing, setSharing] = useState<Program | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  // A execução fica aqui para não se perder ao trocar de aba (ex.: ir ver o Código no meio).
+  const [exec, setExec] = useState<Execution | null>(null);
+  const [speed, setSpeed] = useState(1);
 
   const showToast = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => setToast({ text, tone, key: Date.now() }), []);
 
@@ -136,6 +140,8 @@ export function App() {
       if (cancelled) return;
       setStore(s);
       if (!s.persistent) setSaveState('memory');
+      // App instalado: pede para o navegador não apagar os programas quando faltar espaço.
+      if (s.persistent && window.matchMedia?.('(display-mode: standalone)').matches) void navigator.storage?.persist?.();
       const code = readShareHash(location.hash);
       if (code && (await receive(s, code))) return;
       const last = getLastOpened();
@@ -258,7 +264,50 @@ export function App() {
     showToast(`“${rec.program.name}” apagado.`);
   };
 
+  const onBackup = async () => {
+    if (!store) return;
+    await pending.current?.();
+    const list = await store.list();
+    const blob = new Blob([encodeBackup(list.map((r) => r.program))], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `flux-code-backup-${new Date().toLocaleDateString('sv-SE')}.json`; // sv-SE = AAAA-MM-DD na data local
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    showToast(`Backup com ${list.length} ${list.length === 1 ? 'programa' : 'programas'} salvo em Downloads.`);
+  };
+
+  const onRestore = async (file: File) => {
+    if (!store) return;
+    const result = file.size <= 5_000_000 ? decodeBackup(await file.text()) : null;
+    if (!result) {
+      showToast('Esse arquivo não é um backup do Flux Code.', 'err');
+      return;
+    }
+    const names = await listNames();
+    const now = Date.now();
+    for (const [i, p] of result.programs.entries()) {
+      const name = freeName(p.name, names);
+      names.push(name);
+      await store.put({ id: newId(), program: { ...p, name }, createdAt: now, updatedAt: now - i });
+    }
+    const n = result.programs.length;
+    const extra = result.skipped > 0 ? ` ${result.skipped} com defeito ficaram de fora.` : '';
+    showToast(`${n} ${n === 1 ? 'programa restaurado' : 'programas restaurados'}.${extra}`, n === 0 ? 'err' : 'ok');
+  };
+
   // ---- Telas ----
+
+  // Programa mudou (ou nunca rodou): começa uma execução nova.
+  let runExec = exec;
+  if (view === 'program' && (!exec || exec.program !== program)) {
+    runExec = new Execution(program);
+    setExec(runExec);
+  }
+  // Bloco em execução, para a tela Código destacar a linha (só enquanto o programa está rodando).
+  const runningKey = runExec && (runExec.status === 'running' || runExec.status === 'input') ? (runExec.current?.nodeKey ?? null) : null;
 
   let screen: ReactNode = null;
   if (view === 'list' && store) {
@@ -274,6 +323,8 @@ export function App() {
         onRename={onRename}
         onDuplicate={onDuplicate}
         onDelete={onDelete}
+        onBackup={onBackup}
+        onRestore={onRestore}
       />
     );
   } else if (view === 'program' && current) {
@@ -291,9 +342,27 @@ export function App() {
               onShare={() => setSharing(program)}
             />
           )}
-          {tab === 'executar' && <RunScreen program={program} onGoToEditor={() => setTab('montar')} onOpenList={goToList} />}
+          {tab === 'executar' && runExec && (
+            <RunScreen
+              program={program}
+              exec={runExec}
+              onExec={setExec}
+              speed={speed}
+              onSpeed={setSpeed}
+              onGoToEditor={() => setTab('montar')}
+              onOpenList={goToList}
+            />
+          )}
           {tab === 'codigo' && (
-            <CodeScreen program={program} language={language} onLanguage={setLanguage} onGoToEditor={() => setTab('montar')} onOpenList={goToList} />
+            <CodeScreen
+              program={program}
+              language={language}
+              onLanguage={setLanguage}
+              runningKey={runningKey}
+              onGoToRun={() => setTab('executar')}
+              onGoToEditor={() => setTab('montar')}
+              onOpenList={goToList}
+            />
           )}
         </div>
         <nav className="tabbar" aria-label="Telas">

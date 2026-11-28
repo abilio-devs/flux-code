@@ -7,6 +7,7 @@ import {
   findStatement,
   insertStatement,
   moveStatement,
+  moveStatementTo,
   replaceStatement,
   updateVariable,
   variableUsage,
@@ -96,5 +97,45 @@ describe('variáveis', () => {
     expect(variableUsage(mediaDasNotas, 'v_n1')).toBe(2); // Leia n1 e a média
     expect(variableUsage(mediaDasNotas, 'v_media')).toBe(2); // a média e o Se
     expect(variableUsage(mediaDasNotas, 'nenhuma')).toBe(0);
+  });
+});
+
+describe('moveStatementTo (mover para qualquer lugar)', () => {
+  it('tira um bloco de dentro do laço e põe na lista principal', () => {
+    const p = moveStatementTo(nested(), 'a', { parentId: null, branch: 'body', index: 0 });
+    expect(ids(p.body)).toEqual(['a', 'x', 'se']);
+    const loop = findStatement(p.body, 'w')!.stmt as WhileStmt;
+    expect(ids(loop.body)).toEqual(['b']);
+  });
+
+  it('põe um bloco da lista principal dentro do caminho Não do Se', () => {
+    const p = moveStatementTo(nested(), 'x', { parentId: 'se', branch: 'else', index: 0 });
+    expect(ids(p.body)).toEqual(['se']);
+    expect(ids((p.body[0] as IfStmt).else)).toEqual(['x']);
+  });
+
+  it('na mesma lista, o "+" de depois conta antes de tirar o bloco', () => {
+    const p = { ...mediaDasNotas };
+    const moved = moveStatementTo(p, 'b_leia1', { parentId: null, branch: 'body', index: 3 });
+    expect(ids(moved.body)).toEqual(['b_leia2', 'b_media', 'b_leia1', 'b_se']);
+  });
+
+  it('o "+" logo antes ou depois do próprio bloco não muda nada', () => {
+    const p = nested();
+    expect(moveStatementTo(p, 'x', { parentId: null, branch: 'body', index: 0 })).toBe(p);
+    expect(moveStatementTo(p, 'x', { parentId: null, branch: 'body', index: 1 })).toBe(p);
+  });
+
+  it('não deixa colocar um bloco dentro dele mesmo', () => {
+    const p = nested();
+    expect(moveStatementTo(p, 'se', { parentId: 'se', branch: 'then', index: 0 })).toBe(p);
+    expect(moveStatementTo(p, 'se', { parentId: 'w', branch: 'body', index: 1 })).toBe(p);
+  });
+
+  it('leva junto tudo o que está dentro', () => {
+    const p = moveStatementTo(nested(), 'w', { parentId: null, branch: 'body', index: 0 });
+    expect(ids(p.body)).toEqual(['w', 'x', 'se']);
+    expect(ids((p.body[0] as WhileStmt).body)).toEqual(['a', 'b']);
+    expect((p.body[2] as IfStmt).then).toEqual([]);
   });
 });

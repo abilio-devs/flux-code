@@ -171,6 +171,14 @@ describe('armadilhas entre as linguagens', () => {
     expect(body(generateCpp(p).lines)).toEqual(['a = -(-a);']);
   });
 
+  it('caracter com acento ou Leia de caracter: aviso no C++', () => {
+    const ch: Variable = { id: 'c', name: 'c', type: 'caracter' };
+    const withAccent = program([ch], [{ kind: 'assign', id: 'x', varId: 'c', value: { kind: 'char', value: 'ç' } }]);
+    expect(generateCpp(withAccent).notes).toEqual([expect.stringContaining('sem acento')]);
+    const plain = program([ch], [{ kind: 'assign', id: 'x', varId: 'c', value: { kind: 'char', value: 'c' } }]);
+    expect(generateCpp(plain).notes).toEqual([]);
+  });
+
   it('Leia de cadeia usa getline no C++', () => {
     const p = program([s], [{ kind: 'read', id: 'l', varId: 's' }]);
     expect(body(generateCpp(p).lines)).toEqual(['getline(cin >> ws, s);']);

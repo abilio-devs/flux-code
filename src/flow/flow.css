@@ -306,3 +306,31 @@ button.flow__node:focus-visible {
 .flow__node.is-active--done .shape > * {
   stroke: var(--io-stroke);
 }
+
+/* ---- Modo "mover bloco": os "+" possíveis ficam laranja e maiores ---- */
+.flow--moving .flow__insert-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  border-color: var(--run-stroke);
+  background: var(--run-bg);
+}
+
+.flow--moving .flow__insert-dot path {
+  stroke: var(--run-stroke);
+}
+
+/* Caminho seguido na execução (Sim ou Não do bloco atual). */
+.flow__label.is-taken {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 3px var(--run-stroke);
+  font-size: 13px;
+  z-index: 1;
+}
+
+/* Espaço em cima para a faixa "Toque no + ..." não cobrir o primeiro "+". */
+.flow--moving .flow__sizer {
+  margin-top: 76px;
+}

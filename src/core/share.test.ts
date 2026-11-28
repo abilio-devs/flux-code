@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeText, generatePortugol } from './codegen';
 import { EXAMPLES, mediaDasNotas } from './examples';
-import { decodeProgram, encodeProgram, packProgram, readShareHash, shareUrl, unpackProgram } from './share';
+import { decodeBackup, decodeProgram, encodeBackup, encodeProgram, packProgram, readShareHash, shareUrl, unpackProgram } from './share';
 
 const b64url = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -60,5 +60,25 @@ describe('link de compartilhamento', () => {
     expect(url).toBe(`https://exemplo.test/#p=${code}`);
     expect(readShareHash(new URL(url).hash)).toBe(code);
     expect(readShareHash('#outra-coisa')).toBeNull();
+  });
+});
+
+describe('backup', () => {
+  it('ida e volta com todos os exemplos', () => {
+    const programs = EXAMPLES.map((e) => e.program);
+    const back = decodeBackup(encodeBackup(programs));
+    expect(back?.skipped).toBe(0);
+    expect(back?.programs.map((p) => codeText(generatePortugol(p)))).toEqual(programs.map((p) => codeText(generatePortugol(p))));
+  });
+
+  it('pula o programa com defeito e conta', () => {
+    const text = JSON.stringify({ app: 'flux-code', format: 1, programs: [packProgram(mediaDasNotas), [9, 'x']] });
+    expect(decodeBackup(text)).toMatchObject({ skipped: 1, programs: [{ name: 'Média das notas' }] });
+  });
+
+  it('recusa arquivo que não é backup do Flux Code', () => {
+    expect(decodeBackup('não é json')).toBeNull();
+    expect(decodeBackup('{"app":"outro","format":1,"programs":[]}')).toBeNull();
+    expect(decodeBackup('[]')).toBeNull();
   });
 });

@@ -39,7 +39,7 @@
 
 ### Pendências descobertas na Fase 2
 - [x] Hoje o app sempre abre com o exemplo e **perde as edições ao recarregar** (resolvido na Fase 5: salvamento automático)
-- [ ] Mover bloco só funciona dentro da mesma lista (não dá para tirar um bloco de dentro de um Se, por exemplo)
+- [x] Mover bloco só funciona dentro da mesma lista: agora tem **⇄ Mover** (toca no "+" de destino, inclusive dentro/fora de Se e laços)
 - [x] Renomear o programa (Fase 5: tocar no título do Montar ou no menu da lista)
 - [ ] Testar em celular Android de verdade (pinça e teclado do sistema foram testados só em simulação)
 
@@ -54,8 +54,8 @@
 - [x] Escreva com opção "Pular linha no final"
 
 ### Pendências descobertas na Fase 3
-- [ ] Trocar de aba (Montar/Código) zera a execução. Avaliar manter a execução ao ir para a aba Código (útil na Fase 4 para comparar)
-- [ ] Explicar o caminho tomado também nas setas (destacar a seta Sim/Não usada)
+- [x] Trocar de aba não zera mais a execução (ela mora no App; sair da aba só pausa)
+- [x] Destacar o rótulo Sim/Não do caminho seguido
 - [ ] Validar no Portugol Webstudio as decisões de erro (variável sem valor, limite do inteiro, real ÷ 0)
 - [ ] Testar o teclado numérico e o teclado do celular (cadeia) num Android de verdade
 
@@ -69,10 +69,10 @@
 - [x] Avisos na tela Código quando as linguagens dão resultados diferentes
 
 ### Pendências descobertas na Fase 4
-- [ ] Mostrar a "cerimônia" do C++ recolhida (hoje só esmaecida)
-- [ ] Destacar no código a linha que está executando (ligar a tela Executar com a Código)
-- [ ] Caracter com acento (ex.: 'ç') não cabe num `char` do C++: avisar ou bloquear
-- [ ] Rodar `npm run test:equiv` também num Linux (g++ moderno) quando houver CI
+- [x] "Cerimônia" do C++ recolhida (botão "▸ 5 linhas de preparo")
+- [x] Linha que está executando aparece em verde na aba Código (com "▶")
+- [x] Caracter com acento (ex.: 'ç') não cabe num `char` do C++: aviso na aba Código
+- [x] Rodar `npm run test:equiv` também num Linux (g++ moderno): roda no GitHub Actions a cada push
 
 ## Fase 5 — Salvar e compartilhar ✅ (2026-11-27)
 - [x] Salvar programas no celular (IndexedDB), automático: `src/storage/programs.ts`
@@ -84,14 +84,14 @@
 
 ### Pendências descobertas na Fase 5
 - [ ] Testar o QR Code com a câmera de um celular de verdade (depende de publicar o app)
-- [ ] Exportar/importar todos os programas (backup), para quando o aluno trocar de celular
-- [ ] Pedir armazenamento persistente (`navigator.storage.persist`) quando o app estiver instalado
+- [x] Backup: "Salvar backup" baixa um .json com todos os programas; "Restaurar backup" acrescenta (não apaga nada)
+- [x] Pede armazenamento persistente quando o app está instalado
 
 ## Fase 6 — Piloto e publicação
 - [x] Escolher nome (**Flux Code**) e hospedagem (**GitHub Pages**)
 - [x] Build pronto para subpasta e testado offline; publicação automática (`.github/workflows/publicar.yml`)
 - [x] Roteiro da aula-piloto: `docs/roteiro-piloto.md`
-- [~] Publicar o PWA: falta criar o repositório no GitHub, enviar o código e ativar o Pages (Settings → Pages → Source: GitHub Actions)
+- [x] Publicar o PWA: **https://abilio-devs.github.io/flux-code/** (repositório `abilio-devs/flux-code`; cada push na `main` testa e publica)
 - [ ] Testar em celulares Android de verdade (pinça, teclado numérico, QR Code com a câmera)
 - [ ] Teste em sala com uma turma
 - [ ] Coletar feedback e corrigir

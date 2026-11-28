@@ -13,9 +13,15 @@ interface Props {
   program: Program;
   language: CodeLanguage;
   onLanguage(language: CodeLanguage): void;
+  /** Bloco que o programa está executando (aba Executar), ou null. */
+  runningKey: string | null;
+  onGoToRun(): void;
   onGoToEditor(): void;
   onOpenList(): void;
 }
+
+/** Linhas que só fecham blocos não são destacadas como "executando". */
+const CLOSING = /^(\}|\} senao \{|\} else \{|else:)$/;
 
 type CopyState = 'idle' | 'ok' | 'fail';
 
@@ -23,12 +29,13 @@ type CopyState = 'idle' | 'ok' | 'fail';
  * Tela "Código": o mesmo programa em Portugol, Python e C++. Tocar num bloco
  * destaca as linhas dele; tocar numa linha destaca o bloco.
  */
-export function CodeScreen({ program, language, onLanguage, onGoToEditor, onOpenList }: Props) {
+export function CodeScreen({ program, language, onLanguage, runningKey, onGoToRun, onGoToEditor, onOpenList }: Props) {
   const layout = useMemo(() => layoutProgram(program), [program]);
   const issues = useMemo(() => validateProgram(program), [program]);
   const code = useMemo(() => generateCode(language, program), [language, program]);
   const [selected, setSelected] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyState>('idle');
+  const [showSetup, setShowSetup] = useState(false);
   const codeRef = useRef<HTMLDivElement>(null);
   /** Quem mudou a seleção: o código só rola sozinho quando foi o fluxograma. */
   const fromFlow = useRef(false);
@@ -44,6 +51,13 @@ export function CodeScreen({ program, language, onLanguage, onGoToEditor, onOpen
       box.scrollTo({ top: Math.max(0, top - 24), behavior: 'smooth' });
     }
   }, [selected, language]);
+
+  // Ao abrir (ou trocar de linguagem) com o programa rodando, mostra a linha que executou.
+  useEffect(() => {
+    const box = codeRef.current;
+    const line = box?.querySelector<HTMLElement>('.code__line.is-running');
+    if (box && line) box.scrollTop = Math.max(0, line.offsetTop - box.clientHeight / 3);
+  }, [language, runningKey]);
 
   useEffect(() => {
     if (copy === 'idle') return;
@@ -68,6 +82,11 @@ export function CodeScreen({ program, language, onLanguage, onGoToEditor, onOpen
   };
 
   const digits = String(code.lines.length).length;
+  // "Cerimônia" do começo (#include, using, int main): recolhida para destacar a lógica.
+  let setupLines = 0;
+  while (setupLines < code.lines.length && code.lines[setupLines]!.blockId === null && (code.lines[setupLines]!.dim || code.lines[setupLines]!.text === '')) setupLines++;
+  const collapsible = setupLines >= 3;
+  const hidden = collapsible && !showSetup ? setupLines : 0;
 
   return (
     <div className="code-screen">
@@ -110,15 +129,33 @@ export function CodeScreen({ program, language, onLanguage, onGoToEditor, onOpen
           </div>
         )}
 
+        {runningKey && (
+          <div className="code-screen__running">
+            <span>
+              <b>▶ Executando:</b> a linha verde é a do bloco atual.
+            </span>
+            <button type="button" className="btn btn--small btn--soft" onClick={onGoToRun}>
+              Voltar
+            </button>
+          </div>
+        )}
+
         <div className="code" ref={codeRef}>
           <div className="code__lines">
+            {collapsible && (
+              <button type="button" className="code__setup" aria-expanded={showSetup} onClick={() => setShowSetup((s) => !s)}>
+                {showSetup ? '▾ Esconder' : `▸ ${setupLines} linhas de preparo (#include, int main…)`}
+              </button>
+            )}
             {code.lines.map((line, i) => {
+              if (i < hidden) return null;
               const on = line.blockId !== null && line.blockId === selected;
-              const cls = `code__line${line.dim ? ' is-dim' : ''}${on ? ' is-on' : ''}`;
+              const running = line.blockId !== null && line.blockId === runningKey && !CLOSING.test(line.text.trim());
+              const cls = `code__line${line.dim ? ' is-dim' : ''}${on ? ' is-on' : ''}${running ? ' is-running' : ''}`;
               const content = (
                 <>
                   <span className="code__n" aria-hidden="true">
-                    {String(i + 1).padStart(digits, ' ')}
+                    {running ? '▶'.padStart(digits, ' ') : String(i + 1).padStart(digits, ' ')}
                   </span>
                   <span className="code__text">{line.text || ' '}</span>
                 </>

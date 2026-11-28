@@ -42,6 +42,8 @@ export interface FlowLabel {
   y: number;
   text: string;
   tone: 'yes' | 'no';
+  /** Bloco (Se ou laço) de onde sai o caminho. */
+  owner: string;
 }
 
 export interface FlowInsert {
@@ -230,8 +232,8 @@ function layoutIf(stmt: IfStmt, ctx: Ctx): Box {
     { points: [[rc, splitY], [rc, top]], arrow: false },
   );
   box.labels.push(
-    { x: lc, y: splitY + SIZE.labelSpace / 2, text: 'Sim', tone: 'yes' },
-    { x: rc, y: splitY + SIZE.labelSpace / 2, text: 'Não', tone: 'no' },
+    { x: lc, y: splitY + SIZE.labelSpace / 2, text: 'Sim', tone: 'yes', owner: stmt.id },
+    { x: rc, y: splitY + SIZE.labelSpace / 2, text: 'Não', tone: 'no', owner: stmt.id },
   );
   place(box, yes, shift, top);
   place(box, no, shift + yes.width + SIZE.branchGap, top);
@@ -264,8 +266,8 @@ function layoutLoop(stmt: WhileStmt | ForStmt, ctx: Ctx): Box {
   box.nodes.push({ ...node, x: cx - node.w / 2, y: 0 });
   box.edges.push({ points: [[cx, node.h], [cx, node.h + SIZE.labelSpace]], arrow: false });
   box.labels.push(
-    { x: cx, y: node.h + SIZE.labelSpace / 2, text: 'Sim', tone: 'yes' },
-    { x: exitX, y: node.h + 18, text: 'Não', tone: 'no' },
+    { x: cx, y: node.h + SIZE.labelSpace / 2, text: 'Sim', tone: 'yes', owner: stmt.id },
+    { x: exitX, y: node.h + 18, text: 'Não', tone: 'no', owner: stmt.id },
   );
   const bodyTop = node.h + SIZE.labelSpace;
   place(box, body, cx - body.cx, bodyTop);

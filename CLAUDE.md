@@ -114,12 +114,12 @@ src/
     reserved.ts    palavras reservadas de Portugol, C++ e Python
     validate.ts    validação do programa inteiro (problemas por bloco/variável)
     examples.ts    programas de exemplo (Média das notas)
-    edit.ts        operações IMUTÁVEIS de edição (inserir, trocar, apagar, mover blocos; variáveis)
+    edit.ts        operações IMUTÁVEIS de edição (inserir, trocar, apagar, subir/descer, mover para qualquer "+"; variáveis)
     format.ts      expressão → texto estilo Portugol (usado nos blocos); nome curto do bloco (blockLabel)
     values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
     interpreter.ts interpretador passo a passo (classe Execution: console, teste de mesa, erros)
     codegen/       geradores: portugol.ts, python.ts, cpp.ts (+ common.ts). Devolvem LINHAS com o id do bloco
-    share.ts       programa ↔ texto do link (formato compacto + deflate + base64url), com conferência de tudo
+    share.ts       programa ↔ texto do link (formato compacto + deflate + base64url) e arquivo de backup, com conferência de tudo
     *.test.ts      testes ao lado de cada arquivo
   flow/          ← desenho do fluxograma
     layout.ts      árvore → posições (blocos, linhas, Sim/Não, botões "+"). Puro e testado
@@ -176,7 +176,7 @@ O nome **"Flux Code"** está em `vite.config.ts` (manifesto), `index.html`, na t
 - **Ligaduras desligadas** no app todo (`font-variant-ligatures: none`): a JetBrains Mono transformaria `>=` em `≥`, e o aluno precisa ver o que vai digitar no código.
 - Erro de **montagem** da expressão (parêntese aberto, operador sobrando) **bloqueia** o Pronto. Erro de **tipo** só avisa (em amarelo) e deixa salvar; o bloco fica marcado com "!" no fluxograma.
 - Alvos de toque ≥ 44px. O "+" mostra um círculo de 24px, mas a área de toque é de 44px.
-- A **`Execution`** (interpretador) é um objeto que muda por dentro. A tela guarda ela num `useState` e chama `bump()` (um contador `version`) depois de cada passo para redesenhar. Recomeçar = criar outra `Execution`. Nunca dar passos durante a renderização.
+- A **`Execution`** (interpretador) é um objeto que muda por dentro. O **App** guarda ela num `useState` (para sobreviver à troca de aba; programa mudou = `Execution` nova) e a tela Executar chama `bump()` (um contador `version`) depois de cada passo para redesenhar. Recomeçar = criar outra `Execution`. Nunca dar passos durante a renderização.
 - Estilos compartilhados entre telas (botões, teclas `.key`, interruptor `.switch-row`) ficam em `ui.css`; cada tela tem o seu CSS.
 
 ---
@@ -322,6 +322,7 @@ programa {
 
 ## 11. Protótipo e referências visuais
 
+- **App publicado:** https://abilio-devs.github.io/flux-code/ (GitHub: `abilio-devs/flux-code`, branch `main`; cada push roda os testes e publica)
 - **Protótipo das telas (canvas de design):** https://claude.ai/artifact/TmJ3CGJ75dXxJVPxHXBb15
   - 1 · Montar (editor), 2 · Inserir bloco, 3 · Montar expressão (interativo), 4 · Executar + teste de mesa (interativo), 5 · Código gerado (interativo)
   - Programa de exemplo: **Média das notas** (lê n1 e n2, calcula a média, escreve Aprovado/Reprovado)
@@ -351,3 +352,5 @@ programa {
 | 2026-11-27 | **Fase 5 concluída:** salvamento automático no IndexedDB (com plano B na memória), tela Meus programas (novo, abrir, renomear, cópia, apagar com confirmação), 7 exemplos prontos (também nos testes de equivalência), renomear pelo título do Montar, compartilhar por link `#p=` e QR Code, receber link (vira cópia; link quebrado avisa). Testado no navegador em 375px: criar, renomear, recarregar sem perder, compartilhar, receber, apagar, copiar. 132 testes de unidade + 60 de equivalência. |
 | 2026-11-27 | Commit da Fase 5. |
 | 2026-11-27 | **Fase 6 (preparação):** nome Flux Code (manifesto, título, telas), build com caminhos relativos (testado em `/flux-code/`, inclusive **offline** com o servidor desligado), publicação automática no GitHub Pages (`.github/workflows/publicar.yml`, roda tipos, testes e equivalência antes) e roteiro da aula-piloto (`docs/roteiro-piloto.md`). Falta: criar o repositório no GitHub, enviar e ativar o Pages. |
+| 2026-11-27 | **App publicado** em https://abilio-devs.github.io/flux-code/ (GitHub Pages). Primeiro push; Pages ativado pelo professor; a primeira execução rodou tipos, testes e equivalência no Linux com sucesso. Conferido no ar: https, 7 exemplos, service worker ativo. |
+| 2026-11-27 | **Pendências técnicas das Fases 2 a 5:** mover bloco para qualquer "+" (dentro/fora de Se e laços), execução guardada no App (trocar de aba não zera), rótulo Sim/Não do caminho seguido destacado, linha executando em verde na aba Código, cerimônia do C++ recolhida, aviso de acento no `char`, backup em arquivo .json (salvar/restaurar) e armazenamento persistente no app instalado. Testado no navegador em 375px. 142 testes de unidade + 60 de equivalência. |

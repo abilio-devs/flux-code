@@ -22,27 +22,26 @@ type View = 'console' | 'mesa';
 
 interface Props {
   program: Program;
+  /** A execução mora no App: trocar de aba (ver o Código) não perde onde o programa parou. */
+  exec: Execution;
+  onExec(exec: Execution): void;
+  speed: number;
+  onSpeed(speed: number): void;
   onGoToEditor(): void;
   onOpenList(): void;
 }
 
+
 /** Tela "Executar": fluxograma com o bloco atual, explicação do passo, console e teste de mesa. */
-export function RunScreen({ program, onGoToEditor, onOpenList }: Props) {
+export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setSpeed, onGoToEditor, onOpenList }: Props) {
   const issues = useMemo(() => validateProgram(program), [program]);
   const layout = useMemo(() => layoutProgram(program), [program]);
-  const [exec, setExec] = useState(() => new Execution(program));
   // A Execution muda por dentro; `version` só serve para redesenhar a tela.
   const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
+  // Sair da aba pausa (o timer some junto com a tela); a execução continua guardada no App.
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<View>('console');
-
-  // Programa mudou (não deveria com a tela aberta, mas por garantia): recomeça.
-  if (exec.program !== program) {
-    setExec(new Execution(program));
-    setPlaying(false);
-  }
 
   // Execução automática: um passo a cada `ms`; "Na hora" roda vários passos por vez.
   useEffect(() => {
@@ -135,7 +134,7 @@ export function RunScreen({ program, onGoToEditor, onOpenList }: Props) {
       <TopBar title={program.name} onOpenList={onOpenList} />
 
       <div className="run__flow">
-        <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} />
+        <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} activeBranch={exec.status === 'error' ? undefined : exec.current?.branch} />
       </div>
 
       <section className={`run__explain run__explain--${exec.status}`} aria-live="polite" aria-label="O que aconteceu neste passo">
@@ -183,7 +182,7 @@ export function RunScreen({ program, onGoToEditor, onOpenList }: Props) {
           type="button"
           className="run__speed"
           aria-label={`Velocidade: ${speedInfo.label}. Toque para mudar.`}
-          onClick={() => setSpeed((s) => (s + 1) % SPEEDS.length)}
+          onClick={() => setSpeed((speed + 1) % SPEEDS.length)}
         >
           <span className="run__speed-label">velocidade</span>
           <span className="run__speed-value">{speedInfo.label}</span>

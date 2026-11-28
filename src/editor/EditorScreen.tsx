@@ -6,13 +6,17 @@ import {
   deleteVariable,
   findStatement,
   insertStatement,
+  isInside,
   moveStatement,
+  moveStatementTo,
   replaceStatement,
   updateVariable,
   variableUsage,
   type InsertAt,
 } from '../core/edit';
 import { validateProgram } from '../core/validate';
+import { blockLabel } from '../core/format';
+import { varLookup } from '../core/typecheck';
 import { FlowChart } from '../flow/FlowChart';
 import { layoutProgram } from '../flow/layout';
 import { BlockEditor } from './BlockEditor';
@@ -29,7 +33,9 @@ type Panel =
   | { kind: 'new-block'; at: InsertAt; stmtKind: StatementKind; key: string }
   | { kind: 'edit-block'; id: string }
   | { kind: 'variable'; varId: string | null }
-  | { kind: 'rename' };
+  | { kind: 'rename' }
+  /** Escolhendo o "+" para onde o bloco vai. */
+  | { kind: 'moving'; id: string };
 
 export type SaveState = 'saved' | 'saving' | 'memory';
 
@@ -74,7 +80,8 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
   };
 
   const editing = panel.kind === 'edit-block' ? findStatement(program.body, panel.id) : null;
-  const selectedId = panel.kind === 'edit-block' ? panel.id : null;
+  const selectedId = panel.kind === 'edit-block' || panel.kind === 'moving' ? panel.id : null;
+  const moving = panel.kind === 'moving' ? findStatement(program.body, panel.id) : null;
   const editingVar = panel.kind === 'variable' && panel.varId ? program.variables.find((v) => v.id === panel.varId) ?? null : null;
 
   return (
@@ -142,10 +149,39 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           layout={layout}
           selectedId={selectedId}
           errorIds={errorIds}
-          onSelectBlock={(id) => setPanel({ kind: 'edit-block', id })}
-          onInsert={(at) => setPanel({ kind: 'picker', at })}
+          onSelectBlock={moving ? undefined : (id) => setPanel({ kind: 'edit-block', id })}
+          onInsert={(at) => {
+            if (!moving) {
+              setPanel({ kind: 'picker', at });
+              return;
+            }
+            const id = moving.stmt.id;
+            apply((p) => moveStatementTo(p, id, at));
+            close();
+          }}
+          moving={moving !== null}
+          insertFilter={
+            moving
+              ? (at) => {
+                  // Só os "+" que mudam algo: fora do próprio bloco e não colados nele.
+                  if (isInside(program, moving.stmt.id, at)) return false;
+                  const same = at.parentId === moving.ref.parentId && at.branch === moving.ref.branch;
+                  return !(same && (at.index === moving.index || at.index === moving.index + 1));
+                }
+              : undefined
+          }
         />
-        {issues.length > 0 && (
+        {moving && (
+          <div className="move-banner" role="status">
+            <p>
+              Toque no <b>+</b> para onde vai o bloco “{blockLabel(moving.stmt, varLookup(program.variables), 28)}”.
+            </p>
+            <button type="button" className="btn btn--small" onClick={close}>
+              Cancelar
+            </button>
+          </div>
+        )}
+        {issues.length > 0 && !moving && (
           <button type="button" className="issues-pill" onClick={openFirstIssue}>
             <span aria-hidden="true" className="issues-pill__icon">!</span>
             {issues.length === 1 ? '1 problema' : `${issues.length} problemas`}
@@ -191,6 +227,10 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             close();
           }}
           onMove={(delta) => apply((p) => moveStatement(p, panel.id, delta))}
+          onStartMove={(stmt) => {
+            if (stmt) apply((p) => replaceStatement(p, stmt));
+            setPanel({ kind: 'moving', id: panel.id });
+          }}
           onCreateVariable={createVariable}
           onClose={close}
         />

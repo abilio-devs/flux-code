@@ -141,3 +141,48 @@ button.code__line:focus-visible {
   font-size: 13px;
   color: var(--ink-muted);
 }
+
+/* ---- Linha que o programa está executando (aba Executar) ---- */
+.code-screen__running {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-size: 13px;
+}
+
+.code-screen__running span {
+  flex: 1;
+}
+
+.code__line.is-running {
+  background: var(--ok-bg);
+  box-shadow: inset 4px 0 0 var(--io-stroke);
+}
+
+.code__line.is-running .code__text {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+
+.code__line.is-running .code__n {
+  color: var(--io-stroke);
+}
+
+/* Linhas de preparo do C++ recolhidas */
+.code__setup {
+  align-self: flex-start;
+  min-height: 36px;
+  margin: 0 8px 4px;
+  padding: 0 12px;
+  border: 1px dashed #c8ccd4;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  cursor: pointer;
+}

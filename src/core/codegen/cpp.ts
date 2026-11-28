@@ -6,10 +6,10 @@
  * - logico aparece como verdadeiro/falso (o cout mostraria 1/0);
  * - cadeia é lida com `getline` (para aceitar espaços).
  */
-import type { DataType, Expr, Program, Statement } from '../ast';
+import { walkStatements, type DataType, type Expr, type Program, type Statement } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
-import { Writer, concatParts, isConcat, typeOf, writesReal, type GeneratedCode } from './common';
+import { Writer, concatParts, exprsOf, isConcat, readsType, typeOf, writesReal, type GeneratedCode } from './common';
 
 const CPP_TYPE: Record<DataType, string> = {
   inteiro: 'int',
@@ -161,5 +161,28 @@ export function generateCpp(program: Program): GeneratedCode {
     notes.push('O cout do C++ mostra os números reais de outro jeito: 7.0 aparece como 7, e 10.0 / 3 aparece como 3.33333.');
   }
   if (cx.realToString) notes.push('O to_string() do C++ escreve 6 casas decimais (7.5 vira 7.500000).');
+  if (usesAccentedChar(program) || readsType(program, vars, 'caracter')) {
+    notes.push('O char do C++ guarda só uma letra sem acento: ç, á, ã... não cabem nele. Use letras sem acento (ou cadeia).');
+  }
   return { language: 'cpp', lines: out.lines, notes };
+}
+
+/** Algum caractere com acento (fora do ASCII) num valor do tipo caracter? */
+function usesAccentedChar(program: Program): boolean {
+  const visit = (e: Expr): boolean => {
+    switch (e.kind) {
+      case 'char':
+        return e.value.charCodeAt(0) > 127;
+      case 'unary':
+        return visit(e.operand);
+      case 'group':
+        return visit(e.inner);
+      case 'binary':
+        return visit(e.left) || visit(e.right);
+      default:
+        return false;
+    }
+  };
+  for (const s of walkStatements(program.body)) if (exprsOf(s).some(visit)) return true;
+  return false;
 }

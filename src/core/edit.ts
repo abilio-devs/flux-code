@@ -141,6 +141,31 @@ export function moveStatement(program: Program, id: string, delta: -1 | 1): Prog
   return { ...program, body };
 }
 
+/** O ponto de inserção fica dentro do bloco `id` (ou de algum bloco de dentro dele)? */
+export function isInside(program: Program, id: string, at: ListRef): boolean {
+  if (at.parentId === null) return false;
+  if (at.parentId === id) return true;
+  const moved = findStatement(program.body, id);
+  if (!moved) return false;
+  for (const s of walkStatements(childLists(moved.stmt).flat())) if (s.id === at.parentId) return true;
+  return false;
+}
+
+/**
+ * Leva o bloco (com tudo o que tem dentro) para outro ponto do programa, inclusive
+ * para dentro ou para fora de um Se ou laço. `at` é contado ANTES de tirar o bloco
+ * (é o "+" que o aluno tocou). Não deixa colocar um bloco dentro dele mesmo.
+ */
+export function moveStatementTo(program: Program, id: string, at: InsertAt): Program {
+  const loc = findStatement(program.body, id);
+  if (!loc || isInside(program, id, at)) return program;
+  const sameList = loc.ref.parentId === at.parentId && loc.ref.branch === at.branch;
+  // Tocar no "+" logo antes ou logo depois do próprio bloco não muda nada.
+  if (sameList && (at.index === loc.index || at.index === loc.index + 1)) return program;
+  const without = { ...program, body: replaceById(program.body, id, () => [])! };
+  const index = sameList && at.index > loc.index ? at.index - 1 : at.index;
+  return insertStatement(without, { ...at, index }, loc.stmt);
+}
 /** Quantos blocos existem DENTRO deste (para confirmar antes de apagar). */
 export function countInside(stmt: Statement): number {
   return [...walkStatements(childLists(stmt).flat())].length;

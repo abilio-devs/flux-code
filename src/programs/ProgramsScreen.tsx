@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { walkStatements, type Program } from '../core/ast';
 import { EXAMPLES, type Example } from '../core/examples';
 import { PanelHeader, Sheet } from '../editor/Sheet';
@@ -17,6 +17,10 @@ interface Props {
   onRename(record: StoredProgram, name: string): Promise<void>;
   onDuplicate(record: StoredProgram): Promise<void>;
   onDelete(record: StoredProgram): Promise<void>;
+  /** Baixa um arquivo com todos os programas. */
+  onBackup(): Promise<void>;
+  /** Lê um arquivo de backup e acrescenta os programas (não apaga nenhum). */
+  onRestore(file: File): Promise<void>;
 }
 
 type Panel = { kind: 'none' } | { kind: 'menu'; rec: StoredProgram } | { kind: 'rename'; rec: StoredProgram } | { kind: 'delete'; rec: StoredProgram };
@@ -45,6 +49,7 @@ export function ProgramsScreen(props: Props) {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const close = () => setPanel({ kind: 'none' });
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -131,6 +136,37 @@ export function ProgramsScreen(props: Props) {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section aria-labelledby="backup">
+          <h2 id="backup" className="programs__section">
+            Trocar de celular
+          </h2>
+          <p className="field__hint">Guarde todos os seus programas num arquivo e abra esse arquivo no celular novo.</p>
+          <div className="programs__backup">
+            <button type="button" className="btn btn--soft" onClick={() => void props.onBackup()} disabled={!records || records.length === 0}>
+              Salvar backup
+            </button>
+            <button type="button" className="btn btn--soft" onClick={() => fileRef.current?.click()}>
+              Restaurar backup
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  await props.onRestore(file);
+                  reload();
+                }
+              }}
+            />
+          </div>
         </section>
       </div>
 

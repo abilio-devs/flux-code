@@ -414,3 +414,34 @@
 .save-state--memory {
   color: var(--warn-ink) !important;
 }
+
+/* ---- Mover bloco: o aluno toca no "+" de destino ---- */
+.move-banner {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--run-bg);
+  color: var(--run-ink);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(20, 24, 33, 0.15);
+}
+
+.move-banner p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.move-banner .btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  background: var(--surface);
+}

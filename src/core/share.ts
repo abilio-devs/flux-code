@@ -261,3 +261,37 @@ export function readShareHash(hash: string): string | null {
   const m = /^#p=([A-Za-z0-9_-]+)$/.exec(hash);
   return m ? m[1]! : null;
 }
+
+// ---------------------------------------------------------------------------
+// Backup: todos os programas num arquivo .json
+// ---------------------------------------------------------------------------
+
+const BACKUP_APP = 'flux-code';
+const MAX_BACKUP_PROGRAMS = 1000;
+
+/** Programas → texto do arquivo de backup (mesmo formato compacto do link). */
+export function encodeBackup(programs: Program[], now = new Date()): string {
+  return JSON.stringify({ app: BACKUP_APP, format: 1, exportedAt: now.toISOString(), programs: programs.map(packProgram) });
+}
+
+/**
+ * Texto do arquivo → programas. Programas com defeito são pulados (e contados).
+ * null se o arquivo não é um backup do Flux Code.
+ */
+export function decodeBackup(text: string): { programs: Program[]; skipped: number } | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof data !== 'object' || data === null) return null;
+  const { app, format, programs } = data as { app?: unknown; format?: unknown; programs?: unknown };
+  if (app !== BACKUP_APP || format !== 1 || !Array.isArray(programs) || programs.length > MAX_BACKUP_PROGRAMS) return null;
+  const ok: Program[] = [];
+  for (const packed of programs) {
+    const p = unpackProgram(packed);
+    if (p) ok.push(p);
+  }
+  return { programs: ok, skipped: programs.length - ok.length };
+}

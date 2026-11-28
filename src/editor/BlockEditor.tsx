@@ -21,6 +21,8 @@ interface Props {
   onSave(stmt: Statement): void;
   onDelete(): void;
   onMove(delta: -1 | 1): void;
+  /** Mover para outro lugar (dentro/fora de Se e laços). Recebe o bloco já com as mudanças do rascunho. */
+  onStartMove?(stmt: Statement | null): void;
   /** Cria a variável no programa e devolve o id dela. */
   onCreateVariable(name: string, type: DataType): string;
   onClose(): void;
@@ -36,7 +38,7 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   write: 'Para mostrar uma frase, toque em “Texto” no teclado de fichas.',
 };
 
-export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onCreateVariable, onClose }: Props) {
+export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose }: Props) {
   const kind = mode.kind === 'new' ? mode.stmtKind : mode.stmt.kind;
   const info = BLOCK_INFO[kind];
   const [draft, setDraft] = useState<Draft>(() => (mode.kind === 'new' ? emptyDraft(kind, program.variables) : draftFromStatement(mode.stmt)));
@@ -296,6 +298,11 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
                   <button type="button" className="btn btn--soft" onClick={() => onMove(1)} disabled={!canMoveDown}>
                     ↓ Descer
                   </button>
+                  {onStartMove && (
+                    <button type="button" className="btn btn--soft" onClick={() => onStartMove(result.ok ? result.stmt : null)}>
+                      ⇄ Mover
+                    </button>
+                  )}
                   <button type="button" className="btn btn--danger-soft" onClick={() => (inside > 0 ? setConfirmDelete(true) : onDelete())}>
                     Apagar
                   </button>

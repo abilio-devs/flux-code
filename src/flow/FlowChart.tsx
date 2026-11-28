@@ -19,9 +19,15 @@ interface Props {
   onSelectBlock?(stmtId: string): void;
   /** Sem esta função os botões "+" não aparecem. */
   onInsert?(at: InsertAt): void;
+  /** Mostra só os "+" aceitos (modo mover bloco). */
+  insertFilter?(at: InsertAt): boolean;
+  /** Modo mover bloco: os "+" ficam destacados. */
+  moving?: boolean;
   /** Bloco em execução (chave do nó: id do bloco, `inicio` ou `fim`). A tela rola até ele. */
   activeKey?: string | null;
   activeTone?: ActiveTone;
+  /** Resultado da condição do bloco ativo: destaca o rótulo Sim ou Não do caminho seguido. */
+  activeBranch?: boolean;
   /** Começo do nome do bloco para leitores de tela (o que tocar faz). */
   actionLabel?: string;
 }
@@ -32,7 +38,7 @@ const NO_ERRORS: ReadonlySet<string> = new Set();
  * Fluxograma com rolagem nativa (arrastar com um dedo) e zoom com pinça,
  * Ctrl+roda do mouse ou os botões −/+.
  */
-export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', actionLabel = 'Editar bloco' }: Props) {
+export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', activeBranch, actionLabel = 'Editar bloco', insertFilter, moving = false }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(scale);
@@ -175,7 +181,7 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
   const canvas: CSSProperties = { width: layout.width, height: layout.height, transform: `scale(${scale})` };
 
   return (
-    <div className="flow">
+    <div className={`flow${moving ? ' flow--moving' : ''}`}>
       <div className="flow__viewport" ref={viewportRef}>
         <div className="flow__sizer" style={sizer}>
           <div className="flow__canvas" style={canvas}>
@@ -195,7 +201,7 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
             </svg>
 
             {layout.labels.map((l, i) => (
-              <span key={i} className={`flow__label flow__label--${l.tone}`} style={{ left: l.x, top: l.y }}>
+              <span key={i} className={`flow__label flow__label--${l.tone}${activeBranch !== undefined && l.owner === activeKey && (l.tone === 'yes') === activeBranch ? ' is-taken' : ''}`} style={{ left: l.x, top: l.y }}>
                 {l.text}
               </span>
             ))}
@@ -212,13 +218,13 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
               />
             ))}
 
-            {onInsert && layout.inserts.map((ins) => (
+            {onInsert && layout.inserts.filter((ins) => !insertFilter || insertFilter(ins.at)).map((ins) => (
               <button
                 key={ins.key}
                 type="button"
                 className="flow__insert"
                 style={{ left: ins.x, top: ins.y }}
-                aria-label="Inserir bloco aqui"
+                aria-label={moving ? 'Mover o bloco para cá' : 'Inserir bloco aqui'}
                 onClick={() => onInsert(ins.at)}
               >
                 <span className="flow__insert-dot">

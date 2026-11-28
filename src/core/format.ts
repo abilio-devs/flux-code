@@ -26,8 +26,14 @@ export const MISSING_VAR_NAME = '???';
  * `varText`: troca o nome da variável por outro texto (o interpretador usa para
  * mostrar os valores, ex.: `(7.0 + 8.0) / 2`).
  */
-export function formatExpr(expr: Expr, vars: VarLookup, varText?: (varId: string) => string): string {
-  const fx = (e: Expr) => formatExpr(e, vars, varText);
+export function formatExpr(
+  expr: Expr,
+  vars: VarLookup,
+  varText?: (varId: string) => string,
+  /** Troca uma posição de vetor (`notas[i]`) por outro texto (o valor dela). */
+  indexText?: (e: Extract<Expr, { kind: 'index' }>) => string,
+): string {
+  const fx = (e: Expr) => formatExpr(e, vars, varText, indexText);
   switch (expr.kind) {
     case 'int':
       return formatNumber(expr.value, false);
@@ -41,6 +47,9 @@ export function formatExpr(expr: Expr, vars: VarLookup, varText?: (varId: string
       return expr.value ? 'verdadeiro' : 'falso';
     case 'var':
       return varText ? varText(expr.varId) : (vars.get(expr.varId)?.name ?? MISSING_VAR_NAME);
+    case 'index':
+      if (indexText) return indexText(expr);
+      return `${vars.get(expr.varId)?.name ?? MISSING_VAR_NAME}${expr.indices.map((i) => `[${fx(i)}]`).join('')}`;
     case 'group':
       return `(${fx(expr.inner)})`;
     case 'unary':
@@ -59,13 +68,13 @@ export function blockLabel(stmt: Statement, vars: VarLookup, max = 40): string {
   let s: string;
   switch (stmt.kind) {
     case 'read':
-      s = `Leia ${name(stmt.varId)}`;
+      s = `Leia ${name(stmt.varId)}${(stmt.indices ?? []).map((i) => `[${fx(i)}]`).join('')}`;
       break;
     case 'write':
       s = `Escreva ${stmt.parts.map(fx).join(', ')}`;
       break;
     case 'assign':
-      s = `${name(stmt.varId)} = ${fx(stmt.value)}`;
+      s = `${name(stmt.varId)}${(stmt.indices ?? []).map((i) => `[${fx(i)}]`).join('')} = ${fx(stmt.value)}`;
       break;
     case 'if':
       s = `Se ${fx(stmt.cond)}`;

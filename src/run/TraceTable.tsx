@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Execution } from '../core/interpreter';
+import { isArrayCell, type ArrayCell, type Execution } from '../core/interpreter';
 import { literalValue } from '../core/values';
 
 /**
@@ -51,8 +51,8 @@ export function TraceTable({ exec, version }: { exec: Execution; version: number
                 <td className="trace__n">{row.n}</td>
                 <td className="trace__block">{row.label}</td>
                 {row.values.map((val, i) => (
-                  <td key={vars[i]!.id} className={i === row.changedIndex ? 'is-changed' : undefined}>
-                    {val ? literalValue(val) : '—'}
+                  <td key={vars[i]!.id} className={i === row.changedIndex && !isArrayCell(val) ? 'is-changed' : undefined}>
+                    {isArrayCell(val) ? <ArrayBoxes cell={val} changed={i === row.changedIndex ? row.changedCell : undefined} /> : val ? literalValue(val) : '—'}
                   </td>
                 ))}
               </tr>
@@ -62,5 +62,28 @@ export function TraceTable({ exec, version }: { exec: Execution; version: number
       </table>
       {exec.rows.length === 0 && <p className="console__note">Cada vez que uma variável mudar de valor, aparece uma linha aqui.</p>}
     </div>
+  );
+}
+
+/** Vetor como uma fileira de casinhas (matriz: uma fileira por linha). A que mudou fica destacada. */
+function ArrayBoxes({ cell, changed }: { cell: ArrayCell; changed?: number }) {
+  const cols = cell.dims[cell.dims.length - 1]!;
+  const rows = cell.dims.length === 2 ? cell.dims[0]! : 1;
+  return (
+    <span className="trace__arr">
+      {Array.from({ length: rows }, (_, r) => (
+        <span key={r} className="trace__arr-row">
+          {Array.from({ length: cols }, (_, c) => {
+            const k = r * cols + c;
+            const v = cell.items[k];
+            return (
+              <span key={c} className={`trace__box${k === changed ? ' is-changed' : ''}`} title={cell.dims.length === 2 ? `[${r}][${c}]` : `[${c}]`}>
+                {v ? literalValue(v) : '·'}
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
   );
 }

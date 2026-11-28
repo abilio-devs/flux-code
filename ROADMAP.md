@@ -106,12 +106,12 @@
 - [x] **Comentário** (folha amarela tracejada; não gasta passo; vira `//` ou `#`)
 - [x] Interpretador, geradores (Portugol, Python, C++) e testes de equivalência (6 programas novos, incluindo o exemplo "Calculadora com menu")
 
-## Fase 8 — Vetores e matrizes
-- [ ] Variável do tipo vetor (tamanho fixo) e matriz (linhas × colunas) na faixa de variáveis
-- [ ] Ficha `v[ i ]` no teclado de fichas; atribuir e ler posição; Leia direto numa posição
-- [ ] Teste de mesa mostra o vetor como uma fileira de casinhas (e a matriz como tabela)
-- [ ] Erro de aluno para posição que não existe
-- [ ] Geradores + equivalência (ex.: média de 5 notas, maior do vetor, busca, matriz de notas)
+## Fase 8 — Vetores e matrizes ✅ (2026-11-27)
+- [x] Variável do tipo vetor (tamanho fixo, até 100) e matriz (até 20 × 20): "Guarda: Um valor / Vetor / Matriz" na tela da variável
+- [x] Ficha `v[ ]` no teclado (abre o colchete; botão "]" aparece; na matriz o "[" da coluna abre sozinho); campos Posição/Linha/Coluna no Leia e na Atribuição
+- [x] Teste de mesa mostra o vetor como uma fileira de casinhas (e a matriz como linhas de casinhas), com a que mudou destacada
+- [x] Erro de aluno para posição que não existe ("vai de 0 até 4") e para posição sem valor
+- [x] Geradores (Python cria `[0.0] * 5` e a matriz com list comprehension) + equivalência (notas, maior, busca com pare, matriz) + exemplo "Notas da turma (vetor)"
 
 ## Fase 9 — Área de trabalho
 - [ ] **Arrastar bloco com o dedo:** toque longo para pegar, o bloco segue o dedo, os encaixes válidos acendem como ímãs, solta e encaixa (o mais perto ganha); rolagem automática perto da borda; soltar fora cancela

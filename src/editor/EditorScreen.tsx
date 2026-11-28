@@ -67,8 +67,8 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
 
-  const createVariable = (name: string, type: DataType, constValue?: Expr): string => {
-    const v: Variable = constValue ? { id: newId(), name, type, constValue } : { id: newId(), name, type };
+  const createVariable = (name: string, type: DataType, constValue?: Expr, dims?: number[]): string => {
+    const v: Variable = dims ? { id: newId(), name, type, dims } : constValue ? { id: newId(), name, type, constValue } : { id: newId(), name, type };
     apply((p) => addVariable(p, v));
     return v.id;
   };
@@ -132,7 +132,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
               onClick={() => setPanel({ kind: 'variable', varId: v.id })}
             >
               <code>{v.name}</code>
-              <span className="chip__type">{v.constValue ? `const ${v.type}` : v.type}</span>
+              <span className="chip__type">{v.constValue ? `const ${v.type}` : `${v.type}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`}</span>
             </button>
           ))}
           <button type="button" className="chip chip--new" onClick={() => setPanel({ kind: 'variable', varId: null })}>
@@ -253,9 +253,9 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           variables={program.variables}
           editing={editingVar}
           usage={editingVar ? variableUsage(program, editingVar.id) : 0}
-          onSave={(name, type, constValue) => {
-            if (editingVar) apply((p) => updateVariable(p, editingVar.id, { name, type, constValue }));
-            else createVariable(name, type, constValue);
+          onSave={(name, type, constValue, dims) => {
+            if (editingVar) apply((p) => updateVariable(p, editingVar.id, { name, type, constValue, dims }));
+            else createVariable(name, type, constValue, dims);
             close();
           }}
           onDelete={() => {

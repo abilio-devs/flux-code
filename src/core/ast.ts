@@ -22,7 +22,13 @@ export interface Variable {
   type: DataType;
   /** Constante: valor fixo (sem variáveis), que não pode ser mudado pelo programa. */
   constValue?: Expr;
+  /** Vetor ([tamanho]) ou matriz ([linhas, colunas]). Ausente = variável simples. */
+  dims?: number[];
 }
+
+/** Limites de tamanho (celular fraco e teste de mesa legível). */
+export const MAX_VECTOR = 100;
+export const MAX_MATRIX_SIDE = 20;
 
 // ---------------------------------------------------------------------------
 // Expressões
@@ -41,6 +47,8 @@ export type Expr =
   | { kind: 'char'; value: string }
   | { kind: 'bool'; value: boolean }
   | { kind: 'var'; varId: string }
+  /** Posição de vetor (`v[i]`) ou matriz (`m[i][j]`). */
+  | { kind: 'index'; varId: string; indices: Expr[] }
   | { kind: 'unary'; op: UnaryOp; operand: Expr }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr }
   /** Parênteses que o aluno colocou. Mantidos para o código gerado ficar igual ao que ele montou. */
@@ -54,6 +62,8 @@ export interface ReadStmt {
   kind: 'read';
   id: string;
   varId: string;
+  /** Vetor/matriz: em qual posição guardar. */
+  indices?: Expr[];
   /**
    * Pergunta opcional mostrada antes da leitura (proposta do protótipo, a validar).
    * Gera `escreva("pergunta")` + `leia(x)` em Portugol e `input("pergunta")` em Python.
@@ -78,6 +88,8 @@ export interface AssignStmt {
   kind: 'assign';
   id: string;
   varId: string;
+  /** Vetor/matriz: em qual posição guardar. */
+  indices?: Expr[];
   value: Expr;
 }
 
@@ -209,15 +221,16 @@ export function* walkStatements(body: Statement[]): Generator<Statement> {
 /** Todas as expressões usadas diretamente por um bloco (sem descer nos filhos). */
 export function statementExprs(stmt: Statement): Expr[] {
   switch (stmt.kind) {
-    case 'read':
     case 'break':
     case 'comment':
     case 'switch':
       return [];
+    case 'read':
+      return stmt.indices ?? [];
     case 'write':
       return stmt.parts;
     case 'assign':
-      return [stmt.value];
+      return [...(stmt.indices ?? []), stmt.value];
     case 'if':
     case 'while':
     case 'dowhile':
@@ -242,6 +255,10 @@ export function exprVarIds(expr: Expr, out: string[] = []): string[] {
       break;
     case 'group':
       exprVarIds(expr.inner, out);
+      break;
+    case 'index':
+      out.push(expr.varId);
+      for (const i of expr.indices) exprVarIds(i, out);
       break;
     default:
       break;

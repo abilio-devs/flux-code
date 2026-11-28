@@ -2,7 +2,7 @@
  * Validação do programa inteiro. Roda a cada edição; cada problema aponta
  * para o bloco (`blockId`) ou a variável (`varId`) que o aluno precisa corrigir.
  */
-import { childLists, exprVarIds, isLoop, walkStatements, type Program, type Statement } from './ast';
+import { childLists, exprVarIds, isLoop, walkStatements, type Expr, type Program, type Statement, type Variable } from './ast';
 import { checkVariableName } from './names';
 import { TYPE_LABEL, assignMessage, canAssign, inferType, varLookup, type VarLookup } from './typecheck';
 
@@ -22,7 +22,13 @@ export function validateProgram(program: Program): Issue[] {
   }
   const vars = varLookup(program.variables);
   for (const v of program.variables) {
-    if (!v.constValue) continue;
+    if (!v.dims) continue;
+    const bad = v.dims.some((d) => !Number.isInteger(d) || d < 1) || v.dims.length > 2;
+    if (bad) issues.push({ varId: v.id, message: `O tamanho de “${v.name}” precisa ser um número inteiro maior que zero.` });
+    if (v.constValue) issues.push({ varId: v.id, message: `“${v.name}” não pode ser constante e vetor ao mesmo tempo.` });
+  }
+  for (const v of program.variables) {
+    if (!v.constValue || v.dims) continue;
     const r = inferType(v.constValue, vars);
     if (exprVarIds(v.constValue).length > 0) issues.push({ varId: v.id, message: `O valor da constante “${v.name}” não pode usar variáveis: use só números, textos ou verdadeiro/falso.` });
     else if (!r.ok) issues.push({ varId: v.id, message: r.message });
@@ -59,6 +65,7 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
     case 'read':
       if (!vars.has(stmt.varId)) msgs.push(MISSING_VAR);
       else if (vars.get(stmt.varId)!.constValue) msgs.push(constMessage(vars.get(stmt.varId)!.name));
+      else msgs.push(...targetIssues(vars.get(stmt.varId)!, stmt.indices, vars));
       break;
     case 'break':
     case 'comment':
@@ -67,6 +74,10 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
       const v = vars.get(stmt.varId);
       if (!v) {
         msgs.push(MISSING_VAR);
+        break;
+      }
+      if (v.dims) {
+        msgs.push(`O Escolha não funciona com vetor. Use uma variável simples.`);
         break;
       }
       if (v.type !== 'inteiro' && v.type !== 'caracter') {
@@ -107,6 +118,11 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
         msgs.push(constMessage(target.name));
         break;
       }
+      const tIssues = targetIssues(target, stmt.indices, vars);
+      if (tIssues.length > 0) {
+        msgs.push(...tIssues);
+        break;
+      }
       const r = inferType(stmt.value, vars);
       if (!r.ok) msgs.push(r.message);
       else if (!canAssign(target.type, r.type)) msgs.push(assignMessage(target.name, target.type, r.type));
@@ -127,6 +143,7 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
       const control = vars.get(stmt.varId);
       if (!control) msgs.push(MISSING_VAR);
       else if (control.constValue) msgs.push(constMessage(control.name));
+      else if (control.dims) msgs.push(`A variável que conta no Para precisa ser simples, e “${control.name}” é um vetor.`);
       else if (control.type !== 'inteiro') {
         msgs.push(`A variável que conta no Para precisa ser inteiro, mas “${control.name}” é ${control.type}.`);
       }
@@ -146,4 +163,19 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
 
 function constMessage(name: string): string {
   return `“${name}” é uma constante: o valor dela não pode mudar. Use outra variável.`;
+}
+
+/** Leia ou atribuição: vetor precisa de posição; variável simples não pode ter. */
+function targetIssues(v: Variable, indices: Expr[] | undefined, vars: VarLookup): string[] {
+  if (!v.dims) return indices && indices.length > 0 ? [`“${v.name}” não é um vetor: não use posição.`] : [];
+  if (!indices || indices.length !== v.dims.length) {
+    return [v.dims.length === 1 ? `Escolha em qual posição de “${v.name}” guardar (ex.: ${v.name}[0]).` : `Escolha a linha e a coluna de “${v.name}” (ex.: ${v.name}[0][0]).`];
+  }
+  const out: string[] = [];
+  for (const i of indices) {
+    const r = inferType(i, vars);
+    if (!r.ok) out.push(r.message);
+    else if (r.type !== 'inteiro') out.push('A posição dentro dos colchetes [ ] precisa ser um número inteiro.');
+  }
+  return out;
 }

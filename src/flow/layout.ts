@@ -6,7 +6,7 @@
  * ponto de entrada/saída horizontal `cx` (a linha entra por cima e sai por
  * baixo nesse x). Sequências alinham as caixas pelo `cx`.
  */
-import type { DoWhileStmt, ForStmt, IfStmt, Program, Statement, SwitchStmt, WhileStmt } from '../core/ast';
+import type { DoWhileStmt, Expr, ForStmt, IfStmt, Program, Statement, SwitchStmt, WhileStmt } from '../core/ast';
 import type { InsertAt, ListRef } from '../core/edit';
 import { formatExpr } from '../core/format';
 import { varLookup, type VarLookup } from '../core/typecheck';
@@ -107,13 +107,14 @@ interface NodeText {
 export function nodeText(stmt: Statement, vars: VarLookup): NodeText {
   const name = (id: string) => vars.get(id)?.name ?? '???';
   const fx = (e: Parameters<typeof formatExpr>[0]) => formatExpr(e, vars);
+  const target = (id: string, indices?: Expr[]) => name(id) + (indices ?? []).map((i) => `[${fx(i)}]`).join('');
   switch (stmt.kind) {
     case 'read':
-      return { shape: 'io', title: 'Leia', code: name(stmt.varId), sub: stmt.prompt ? `pergunta: “${stmt.prompt.trim()}”` : '' };
+      return { shape: 'io', title: 'Leia', code: target(stmt.varId, stmt.indices), sub: stmt.prompt ? `pergunta: “${stmt.prompt.trim()}”` : '' };
     case 'write':
       return { shape: 'io', title: 'Escreva', code: stmt.parts.map(fx).join(', '), sub: stmt.sameLine ? 'sem pular linha' : '' };
     case 'assign':
-      return { shape: 'process', title: '', code: `${name(stmt.varId)} = ${fx(stmt.value)}`, sub: '' };
+      return { shape: 'process', title: '', code: `${target(stmt.varId, stmt.indices)} = ${fx(stmt.value)}`, sub: '' };
     case 'if':
       return { shape: 'decision', title: '', code: fx(stmt.cond), sub: '' };
     case 'while':

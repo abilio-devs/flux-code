@@ -20,7 +20,10 @@ export type Token =
   /** `-` pode ser binário (a - b) ou unário (-a): o parser decide pela posição. */
   | { kind: 'op'; op: BinaryOp | 'nao' }
   | { kind: 'lparen' }
-  | { kind: 'rparen' };
+  | { kind: 'rparen' }
+  /** Posição de vetor: `notas` `[` `i` `]`. */
+  | { kind: 'lbracket' }
+  | { kind: 'rbracket' };
 
 export type ParseResult = { ok: true; expr: Expr } | { ok: false; message: string; empty?: boolean };
 
@@ -44,6 +47,10 @@ function tokenSymbol(t: Token | undefined): string {
       return '(';
     case 'rparen':
       return ')';
+    case 'lbracket':
+      return '[';
+    case 'rbracket':
+      return ']';
     case 'number':
       return t.text;
     default:
@@ -70,6 +77,7 @@ class Parser {
     const rest = this.peek();
     if (rest) {
       if (rest.kind === 'rparen') throw new ParseError('Tem um “)” sem o “(” correspondente.');
+      if (rest.kind === 'rbracket') throw new ParseError('Tem um “]” sem o “[” correspondente.');
       // Todo operador binário é consumido pelos níveis; só sobra o `nao` fora de lugar.
       if (rest.kind === 'op') throw new ParseError('O “nao” vai antes de uma condição, por exemplo: nao (a > b).');
       throw new ParseError('Falta um operador entre dois valores.');
@@ -107,8 +115,23 @@ class Parser {
       throw new ParseError(prev ? `Falta um valor depois do “${tokenSymbol(prev)}”.` : 'A expressão está vazia.');
     }
     switch (t.kind) {
-      case 'var':
-        return { kind: 'var', varId: t.varId };
+      case 'var': {
+        const indices: Expr[] = [];
+        while (this.peek()?.kind === 'lbracket') {
+          this.take();
+          if (this.peek()?.kind === 'rbracket') throw new ParseError('Os colchetes estão vazios: coloque a posição, ex.: [0] ou [i].');
+          const index = this.parseLevel(0);
+          const close = this.take();
+          if (!close) throw new ParseError('Falta fechar o colchete “]”.');
+          if (close.kind !== 'rbracket') throw new ParseError(close.kind === 'rparen' ? 'Tem um “)” dentro do colchete sem o “(” correspondente.' : 'Falta um operador entre dois valores.');
+          indices.push(index);
+        }
+        return indices.length > 0 ? { kind: 'index', varId: t.varId, indices } : { kind: 'var', varId: t.varId };
+      }
+      case 'lbracket':
+        throw new ParseError('O “[” vem logo depois do nome de um vetor, ex.: notas[i].');
+      case 'rbracket':
+        throw new ParseError('Falta a posição antes do “]”.');
       case 'number': {
         if (!NUMBER.test(t.text)) throw new ParseError(`O número “${t.text}” está incompleto.`);
         const value = Number(t.text);
@@ -125,6 +148,7 @@ class Parser {
         const inner = this.parseLevel(0);
         const close = this.take();
         if (!close) throw new ParseError('Falta fechar um parêntese.');
+        if (close.kind === 'rbracket') throw new ParseError('Falta fechar o parêntese antes do “]”.');
         if (close.kind !== 'rparen') throw new ParseError('Falta um operador entre dois valores.');
         return { kind: 'group', inner };
       }
@@ -175,6 +199,14 @@ export function exprToTokens(expr: Expr, out: Token[] = []): Token[] {
       break;
     case 'var':
       out.push({ kind: 'var', varId: expr.varId });
+      break;
+    case 'index':
+      out.push({ kind: 'var', varId: expr.varId });
+      for (const i of expr.indices) {
+        out.push({ kind: 'lbracket' });
+        exprToTokens(i, out);
+        out.push({ kind: 'rbracket' });
+      }
       break;
     case 'group':
       out.push({ kind: 'lparen' });

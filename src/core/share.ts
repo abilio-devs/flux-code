@@ -9,7 +9,7 @@
  * Tudo o que chega por link é tratado como dado não confiável: o leitor
  * confere cada pedaço e devolve null se algo não bater.
  */
-import { DATA_TYPES, newId, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
+import { DATA_TYPES, MAX_MATRIX_SIDE, MAX_VECTOR, newId, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
 
 export const SHARE_PARAM = 'p';
 
@@ -43,6 +43,8 @@ export function packProgram(p: Program): Packed {
         return e.value;
       case 'var':
         return ['v', vi(e.varId)];
+      case 'index':
+        return ['x', vi(e.varId), e.indices.map(ex)];
       case 'group':
         return ['g', ex(e.inner)];
       case 'unary':
@@ -54,11 +56,12 @@ export function packProgram(p: Program): Packed {
   const st = (s: Statement): Packed => {
     switch (s.kind) {
       case 'read':
+        if (s.indices) return ['r', vi(s.varId), s.prompt ?? '', s.indices.map(ex)];
         return s.prompt ? ['r', vi(s.varId), s.prompt] : ['r', vi(s.varId)];
       case 'write':
         return s.sameLine ? ['w', s.parts.map(ex), 1] : ['w', s.parts.map(ex)];
       case 'assign':
-        return ['a', vi(s.varId), ex(s.value)];
+        return s.indices ? ['a', vi(s.varId), ex(s.value), s.indices.map(ex)] : ['a', vi(s.varId), ex(s.value)];
       case 'if':
         return ['i', ex(s.cond), s.then.map(st), s.else.map(st)];
       case 'while':
@@ -75,7 +78,10 @@ export function packProgram(p: Program): Packed {
         return ['c', s.text];
     }
   };
-  const packVar = (v: Program['variables'][number]): Packed => (v.constValue ? [v.name, TYPE_CODE[v.type], ex(v.constValue)] : [v.name, TYPE_CODE[v.type]]);
+  const packVar = (v: Program['variables'][number]): Packed => {
+    if (v.dims) return [v.name, TYPE_CODE[v.type], null, v.dims];
+    return v.constValue ? [v.name, TYPE_CODE[v.type], ex(v.constValue)] : [v.name, TYPE_CODE[v.type]];
+  };
   return [1, p.name, p.variables.map(packVar), p.body.map(st)];
 }
 
@@ -98,9 +104,16 @@ export function unpackProgram(data: unknown): Program | null {
     const name = str(rawName, LIMITS.name).trim() || 'Programa recebido';
     if (!isArr(rawVars) || rawVars.length > LIMITS.vars) bad();
     const variables: Variable[] = (rawVars as unknown[]).map((rv) => {
-      if (!isArr(rv) || (rv.length !== 2 && rv.length !== 3)) bad();
-      const [n, t] = rv as unknown[];
-      return { id: newId(), name: str(n, 30), type: CODE_TYPE.get(str(t, 1)) ?? bad() };
+      if (!isArr(rv) || rv.length < 2 || rv.length > 4) bad();
+      const [n, t, , d] = rv as unknown[];
+      const v: Variable = { id: newId(), name: str(n, 30), type: CODE_TYPE.get(str(t, 1)) ?? bad() };
+      if (d !== undefined) {
+        if (!isArr(d) || d.length < 1 || d.length > 2) bad();
+        const dims = (d as unknown[]).map((x) => (typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= MAX_VECTOR ? x : bad()));
+        if (dims.length === 2 && dims.some((x) => x > MAX_MATRIX_SIDE)) bad();
+        v.dims = dims;
+      }
+      return v;
     });
     let nodes = 0;
     const count = () => {
@@ -127,6 +140,10 @@ export function unpackProgram(data: unknown): Program | null {
         }
         case 'v':
           return { kind: 'var', varId: varId(a) };
+        case 'x': {
+          if (!isArr(b) || b.length < 1 || b.length > 2) bad();
+          return { kind: 'index', varId: varId(a), indices: (b as unknown[]).map((i) => ex(i, depth + 1)) };
+        }
         case 'g':
           return { kind: 'group', inner: ex(a, depth + 1) };
         case 'n':
@@ -151,6 +168,10 @@ export function unpackProgram(data: unknown): Program | null {
         case 'r': {
           const stmt: Statement = { kind: 'read', id, varId: varId(a) };
           if (b !== undefined && str(b) !== '') stmt.prompt = str(b);
+          if (c !== undefined) {
+            if (!isArr(c) || c.length < 1 || c.length > 2) bad();
+            stmt.indices = (c as unknown[]).map((i) => ex(i, depth + 1));
+          }
           return stmt;
         }
         case 'w': {
@@ -159,8 +180,14 @@ export function unpackProgram(data: unknown): Program | null {
           if (b === 1) stmt.sameLine = true;
           return stmt;
         }
-        case 'a':
-          return { kind: 'assign', id, varId: varId(a), value: ex(b, depth + 1) };
+        case 'a': {
+          const stmt: Statement = { kind: 'assign', id, varId: varId(a), value: ex(b, depth + 1) };
+          if (c !== undefined) {
+            if (!isArr(c) || c.length < 1 || c.length > 2) bad();
+            stmt.indices = (c as unknown[]).map((i) => ex(i, depth + 1));
+          }
+          return stmt;
+        }
         case 'i':
           return { kind: 'if', id, cond: ex(a, depth + 1), then: list(b, depth + 1), else: list(c, depth + 1) };
         case 'e':
@@ -190,7 +217,7 @@ export function unpackProgram(data: unknown): Program | null {
       }
     };
     (rawVars as unknown[][]).forEach((rv, i) => {
-      if (rv.length === 3) variables[i]!.constValue = ex(rv[2], 1);
+      if (rv.length === 3 && rv[2] !== null) variables[i]!.constValue = ex(rv[2], 1);
     });
     return { version: 1, name, variables, body: list(rawBody, 0) };
   } catch (e) {

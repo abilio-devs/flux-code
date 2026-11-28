@@ -217,3 +217,44 @@ describe('Fase 7 no passo a passo', () => {
     expect(kinds).toEqual(['start', 'while', 'break', 'end']);
   });
 });
+
+describe('Fase 8: vetores e matrizes', () => {
+  const v5: Variable = { id: 'v', name: 'v', type: 'inteiro', dims: [3] };
+  const i: Variable = { id: 'i', name: 'i', type: 'inteiro' };
+  const at = (...indices: Expr[]): Expr => ({ kind: 'index', varId: 'v', indices });
+
+  it('guarda e lê posições, e o teste de mesa mostra a casinha que mudou', () => {
+    const p = program([v5], [
+      { kind: 'assign', id: 'a', varId: 'v', indices: [int(1)], value: int(7) },
+      { kind: 'write', id: 'w', parts: [at(int(1))] },
+    ]);
+    const { exec, output } = runProgram(p);
+    expect(output).toBe('7\n');
+    expect(exec.rows[0]).toMatchObject({ changedIndex: 0, changedCell: 1 });
+    expect(exec.arrayItems('v')).toEqual([undefined, { type: 'inteiro', v: 7 }, undefined]);
+  });
+
+  it('posição fora do vetor é erro com os limites', () => {
+    const p = program([v5, i], [
+      { kind: 'assign', id: 'z', varId: 'i', value: int(3) },
+      { kind: 'assign', id: 'a', varId: 'v', indices: [{ kind: 'var', varId: 'i' }], value: int(1) },
+    ]);
+    expect(runProgram(p).exec.error).toEqual({ nodeKey: 'a', message: expect.stringContaining('A posição 3 não existe em “v”') });
+  });
+
+  it('posição sem valor é erro', () => {
+    const p = program([v5], [{ kind: 'write', id: 'w', parts: [at(int(0))] }]);
+    expect(runProgram(p).exec.error?.message).toContain('v[0] ainda não tem valor');
+  });
+
+  it('a explicação mostra a posição calculada', () => {
+    const p = program([v5, i], [
+      { kind: 'assign', id: 'z', varId: 'i', value: int(2) },
+      { kind: 'assign', id: 'a', varId: 'v', indices: [{ kind: 'var', varId: 'i' }], value: { kind: 'binary', op: '*', left: { kind: 'var', varId: 'i' }, right: int(10) } },
+    ]);
+    const e = new Execution(p);
+    e.step();
+    e.step();
+    expect(e.step()?.lines).toEqual(['v[i] = i * 10', 'v[2] = 2 * 10', 'v[2] = 20']);
+  });
+});

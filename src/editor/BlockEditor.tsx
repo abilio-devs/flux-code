@@ -25,12 +25,12 @@ interface Props {
   /** Mover para outro lugar (dentro/fora de Se e laços). Recebe o bloco já com as mudanças do rascunho. */
   onStartMove?(stmt: Statement | null): void;
   /** Cria a variável no programa e devolve o id dela. */
-  onCreateVariable(name: string, type: DataType): string;
+  onCreateVariable(name: string, type: DataType, constValue?: Expr, dims?: number[]): string;
   onClose(): void;
 }
 
 type ExprField = 'value' | 'cond' | 'from' | 'to';
-type ExprTarget = { field: ExprField } | { field: 'part'; index: number };
+type ExprTarget = { field: ExprField } | { field: 'part'; index: number } | { field: 'index'; index: number };
 
 const HINTS: Partial<Record<StatementKind, string>> = {
   if: 'Se a condição for verdadeira, o programa segue pelo caminho Sim. Se não, pelo Não.',
@@ -92,6 +92,10 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         const parts = draft.parts.slice();
         parts[editing.index] = expr;
         update({ parts });
+      } else if (editing.field === 'index') {
+        const indices = draft.indices.slice();
+        indices[editing.index] = expr;
+        update({ indices });
       } else {
         update({ [editing.field]: expr });
       }
@@ -102,10 +106,16 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         initial = draft.parts[editing.index] ?? null;
         title = 'Valor para mostrar';
         break;
+      case 'index':
+        initial = draft.indices[editing.index] ?? null;
+        title = target?.dims?.length === 2 ? (editing.index === 0 ? 'Linha' : 'Coluna') : 'Posição no vetor';
+        prefix = target ? `${target.name}[` : undefined;
+        expect = { mode: 'exact', type: 'inteiro', message: 'A posição precisa ser um número inteiro' };
+        break;
       case 'value':
         initial = draft.value;
         title = 'Valor da atribuição';
-        prefix = target ? `${target.name} =` : undefined;
+        prefix = target ? `${target.name}${draft.indices.map((i) => `[${i ? formatExpr(i, vars) : '?'}]`).join('')} =` : undefined;
         expect = target ? { mode: 'assign', type: target.type, name: target.name } : undefined;
         break;
       case 'cond':
@@ -139,9 +149,9 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
       editing={null}
       usage={0}
       presetType={newVar.presetType}
-      onSave={(name, type) => {
-        const varId = onCreateVariable(name, type);
-        update({ varId });
+      onSave={(name, type, constValue, dims) => {
+        const varId = onCreateVariable(name, type, constValue, dims);
+        update({ varId, indices: new Array(dims?.length ?? 0).fill(null) });
         setNewVar(null);
       }}
       onClose={() => setNewVar(null)}
@@ -166,11 +176,31 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
               label={kind === 'read' ? 'Guardar o valor digitado em' : 'Guardar o resultado em'}
               variables={program.variables}
               value={draft.varId}
-              onChange={(varId) => update({ varId })}
+              onChange={(varId) => update({ varId, indices: new Array(vars.get(varId)?.dims?.length ?? 0).fill(null) })}
               onCreate={() => setNewVar({})}
               filter={(v) => !v.constValue}
               emptyHint="Crie uma variável para guardar o valor."
             />
+          )}
+
+          {(kind === 'read' || kind === 'assign') && target?.dims && (
+            <div className="field-row">
+              {target.dims.map((size, k) => {
+                const label = target.dims!.length === 2 ? (k === 0 ? 'Linha' : 'Coluna') : 'Posição';
+                const expr = draft.indices[k] ?? null;
+                return (
+                  <div key={k} className="field">
+                    <span className="field__label">
+                      {label} (0 a {size - 1})
+                    </span>
+                    <button type="button" className={`expr-field${expr ? '' : ' is-empty'}`} onClick={() => setEditing({ field: 'index', index: k })}>
+                      {expr ? <code>{formatExpr(expr, vars)}</code> : <span>ex.: i</span>}
+                      <EditIcon />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
           {kind === 'read' && (

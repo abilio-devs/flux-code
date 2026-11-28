@@ -56,6 +56,8 @@ export interface Draft {
   cases: SwitchCase[];
   /** Comentário. */
   text: string;
+  /** Leia/Atribuição em vetor: a posição (uma por dimensão). */
+  indices: (Expr | null)[];
 }
 
 export function emptyDraft(kind: StatementKind, variables: readonly Variable[]): Draft {
@@ -72,6 +74,7 @@ export function emptyDraft(kind: StatementKind, variables: readonly Variable[]):
     step: 1,
     cases: kind === 'switch' ? [{ values: [], body: [] }] : [],
     text: '',
+    indices: [],
   };
 }
 
@@ -79,11 +82,11 @@ export function draftFromStatement(stmt: Statement): Draft {
   const d: Draft = { ...emptyDraft(stmt.kind, []), from: null, to: null };
   switch (stmt.kind) {
     case 'read':
-      return { ...d, varId: stmt.varId, prompt: stmt.prompt ?? '' };
+      return { ...d, varId: stmt.varId, prompt: stmt.prompt ?? '', indices: stmt.indices ?? [] };
     case 'write':
       return { ...d, parts: stmt.parts, newline: !stmt.sameLine };
     case 'assign':
-      return { ...d, varId: stmt.varId, value: stmt.value };
+      return { ...d, varId: stmt.varId, value: stmt.value, indices: stmt.indices ?? [] };
     case 'if':
     case 'while':
       return { ...d, cond: stmt.cond };
@@ -111,8 +114,10 @@ export function draftToStatement(d: Draft, id: string, base?: Statement): DraftR
   switch (d.kind) {
     case 'read': {
       if (!d.varId) return missing('Escolha em qual variável guardar o valor digitado.');
+      if (d.indices.some((i) => !i)) return missing('Escolha a posição do vetor.');
       const stmt: Statement = { kind: 'read', id, varId: d.varId };
       if (d.prompt.trim() !== '') stmt.prompt = d.prompt;
+      if (d.indices.length > 0) stmt.indices = d.indices as Expr[];
       return { ok: true, stmt };
     }
     case 'write':
@@ -120,8 +125,12 @@ export function draftToStatement(d: Draft, id: string, base?: Statement): DraftR
       return { ok: true, stmt: d.newline ? { kind: 'write', id, parts: d.parts } : { kind: 'write', id, parts: d.parts, sameLine: true } };
     case 'assign':
       if (!d.varId) return missing('Escolha a variável que vai guardar o resultado.');
+      if (d.indices.some((i) => !i)) return missing('Escolha a posição do vetor.');
       if (!d.value) return missing('Monte o valor (o cálculo) que vai ser guardado.');
-      return { ok: true, stmt: { kind: 'assign', id, varId: d.varId, value: d.value } };
+      return {
+        ok: true,
+        stmt: d.indices.length > 0 ? { kind: 'assign', id, varId: d.varId, indices: d.indices as Expr[], value: d.value } : { kind: 'assign', id, varId: d.varId, value: d.value },
+      };
     case 'if':
       if (!d.cond) return missing('Monte a condição do Se.');
       return {

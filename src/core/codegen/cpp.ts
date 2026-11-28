@@ -45,6 +45,8 @@ class CppExprs {
         return e.value ? 'true' : 'false';
       case 'var':
         return this.vars.get(e.varId)?.name ?? '???';
+      case 'index':
+        return `${this.vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${this.expr(i)}]`).join('')}`;
       case 'group':
         return `(${this.expr(e.inner)})`;
       case 'unary':
@@ -100,7 +102,7 @@ export function generateCpp(program: Program): GeneratedCode {
     switch (s.kind) {
       case 'read': {
         const v = vars.get(s.varId);
-        const n = name(s.varId);
+        const n = `${name(s.varId)}${(s.indices ?? []).map((i) => `[${cx.expr(i)}]`).join('')}`;
         if (s.prompt) out.line(`cout << ${quoteText(s.prompt)};`, s.id);
         if (v?.type === 'cadeia') out.line(`getline(cin >> ws, ${n});`, s.id);
         else if (v?.type === 'logico') out.line(`{ string _resposta; cin >> _resposta; ${n} = _resposta == "verdadeiro"; }`, s.id);
@@ -114,7 +116,7 @@ export function generateCpp(program: Program): GeneratedCode {
         break;
       }
       case 'assign':
-        out.line(`${name(s.varId)} = ${cx.expr(s.value)};`, s.id);
+        out.line(`${name(s.varId)}${(s.indices ?? []).map((i) => `[${cx.expr(i)}]`).join('')} = ${cx.expr(s.value)};`, s.id);
         break;
       case 'if':
         out.line(`if (${cx.expr(s.cond)}) {`, s.id);
@@ -180,7 +182,7 @@ export function generateCpp(program: Program): GeneratedCode {
   out.line('int main() {', null, true);
   out.indented(() => {
     for (const v of program.variables) {
-      out.line(v.constValue ? `const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue)};` : `${CPP_TYPE[v.type]} ${v.name};`);
+      out.line(v.constValue ? `const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue)};` : `${CPP_TYPE[v.type]} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')};`);
     }
     if (program.variables.length > 0) out.line('');
     program.body.forEach(statement);

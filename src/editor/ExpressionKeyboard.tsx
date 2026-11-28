@@ -65,7 +65,35 @@ function tokenLabel(t: Token, vars: VarLookup): string {
       return '(';
     case 'rparen':
       return ')';
+    case 'lbracket':
+      return '[';
+    case 'rbracket':
+      return ']';
   }
+}
+
+/** Quantos "[" estão abertos e de qual vetor é o mais recente (para o botão "]" e a matriz). */
+function bracketState(tokens: readonly Token[]): { open: number } {
+  let open = 0;
+  for (const t of tokens) {
+    if (t.kind === 'lbracket') open++;
+    else if (t.kind === 'rbracket') open = Math.max(0, open - 1);
+  }
+  return { open };
+}
+
+/** Depois de fechar um "]": se for a 1ª posição de uma matriz, já abre o "[" da coluna. */
+function needsSecondIndex(tokens: readonly Token[], vars: VarLookup): boolean {
+  // Volta do fim até o "[" que casa com o último "]".
+  let depth = 0;
+  let i = tokens.length - 1;
+  for (; i >= 0; i--) {
+    const t = tokens[i]!;
+    if (t.kind === 'rbracket') depth++;
+    else if (t.kind === 'lbracket' && --depth === 0) break;
+  }
+  const before = tokens[i - 1];
+  return before?.kind === 'var' && (vars.get(before.varId)?.dims?.length ?? 0) === 2;
 }
 
 function tokenClass(t: Token): string {
@@ -114,6 +142,13 @@ export function ExpressionKeyboard({ title, prefix, variables, initial, expect, 
   const status = statusOf(parsed, vars, expect);
 
   const push = (t: Token) => setTokens((ts) => [...ts, t]);
+  const pushVar = (v: Variable) => setTokens((ts) => (v.dims ? [...ts, { kind: 'var', varId: v.id }, { kind: 'lbracket' }] : [...ts, { kind: 'var', varId: v.id }]));
+  const closeBracket = () =>
+    setTokens((ts) => {
+      const next: Token[] = [...ts, { kind: 'rbracket' }];
+      return needsSecondIndex(next, vars) ? [...next, { kind: 'lbracket' }] : next;
+    });
+  const brackets = bracketState(tokens);
   const digit = (d: string) =>
     setTokens((ts) => {
       const last = ts[ts.length - 1];
@@ -206,10 +241,15 @@ export function ExpressionKeyboard({ title, prefix, variables, initial, expect, 
         ) : (
           <>
             <div className="keyboard__vars" role="group" aria-label="Variáveis">
+              {brackets.open > 0 && (
+                <button type="button" className="key key--accent key--close" aria-label="Fechar o colchete da posição" onClick={closeBracket}>
+                  ]
+                </button>
+              )}
               {variables.length === 0 && <span className="keyboard__empty">Ainda não há variáveis.</span>}
               {variables.map((v) => (
-                <button key={v.id} type="button" className="key key--var" aria-label={`Variável ${v.name}`} onClick={() => push({ kind: 'var', varId: v.id })}>
-                  {v.name}
+                <button key={v.id} type="button" className="key key--var" aria-label={v.dims ? `Vetor ${v.name} (escolha a posição)` : `Variável ${v.name}`} onClick={() => pushVar(v)}>
+                  {v.dims ? `${v.name}[ ]` : v.name}
                 </button>
               ))}
             </div>

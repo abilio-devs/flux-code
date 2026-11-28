@@ -478,3 +478,14 @@
 .case-sheet .input-panel__value {
   margin-bottom: 4px;
 }
+
+.key--close {
+  flex-shrink: 0;
+  min-width: 56px;
+  font-family: var(--font-code);
+  font-size: 20px;
+}
+
+.seg--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

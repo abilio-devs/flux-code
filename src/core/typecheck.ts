@@ -46,7 +46,23 @@ export function inferType(expr: Expr, vars: VarLookup): TypeResult {
       return ok('logico');
     case 'var': {
       const v = vars.get(expr.varId);
-      return v ? ok(v.type) : fail('Esta expressão usa uma variável que foi apagada.');
+      if (!v) return fail('Esta expressão usa uma variável que foi apagada.');
+      if (v.dims) return fail(`“${v.name}” é ${v.dims.length === 1 ? 'um vetor' : 'uma matriz'}: escolha a posição, ex.: ${v.name}${v.dims.map(() => '[0]').join('')}.`);
+      return ok(v.type);
+    }
+    case 'index': {
+      const v = vars.get(expr.varId);
+      if (!v) return fail('Esta expressão usa uma variável que foi apagada.');
+      if (!v.dims) return fail(`“${v.name}” não é um vetor: tire os colchetes [ ].`);
+      if (expr.indices.length !== v.dims.length) {
+        return fail(v.dims.length === 1 ? `“${v.name}” é um vetor: use uma posição só, ex.: ${v.name}[0].` : `“${v.name}” é uma matriz: use linha e coluna, ex.: ${v.name}[0][0].`);
+      }
+      for (const i of expr.indices) {
+        const r = inferType(i, vars);
+        if (!r.ok) return r;
+        if (r.type !== 'inteiro') return fail('A posição dentro dos colchetes [ ] precisa ser um número inteiro.');
+      }
+      return ok(v.type);
     }
     case 'group':
       return inferType(expr.inner, vars);

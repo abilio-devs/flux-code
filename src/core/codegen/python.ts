@@ -29,6 +29,8 @@ export function pyExpr(e: Expr, vars: VarLookup, ctx: Ctx = 'top'): string {
       return e.value ? 'True' : 'False';
     case 'var':
       return vars.get(e.varId)?.name ?? '???';
+    case 'index':
+      return `${vars.get(e.varId)?.name ?? '???'}${e.indices.map((i) => `[${py(i, 'top')}]`).join('')}`;
     case 'group':
       return `(${py(e.inner, 'top')})`;
     case 'unary': {
@@ -126,6 +128,7 @@ export function generatePython(program: Program): GeneratedCode {
   const out = new Writer();
   const px = (e: Expr) => pyExpr(e, vars);
   const name = (id: string) => vars.get(id)?.name ?? '???';
+  const target = (id: string, indices?: Expr[]) => `${name(id)}${(indices ?? []).map((i) => `[${px(i)}]`).join('')}`;
 
   const block = (list: Statement[], owner: string) => {
     out.indented(() => {
@@ -138,7 +141,7 @@ export function generatePython(program: Program): GeneratedCode {
     switch (s.kind) {
       case 'read': {
         const v = vars.get(s.varId);
-        out.line(`${name(s.varId)} = ${readCall(v?.type ?? 'cadeia', s.prompt)}`, s.id);
+        out.line(`${target(s.varId, s.indices)} = ${readCall(v?.type ?? 'cadeia', s.prompt)}`, s.id);
         break;
       }
       case 'write': {
@@ -155,7 +158,7 @@ export function generatePython(program: Program): GeneratedCode {
         if (v?.type === 'real' && typeOf(s.value, vars) === 'inteiro') {
           value = s.value.kind === 'int' ? formatNumber(s.value.value, true) : `float(${value})`;
         }
-        out.line(`${name(s.varId)} = ${value}`, s.id);
+        out.line(`${target(s.varId, s.indices)} = ${value}`, s.id);
         break;
       }
       case 'if':
@@ -229,8 +232,11 @@ export function generatePython(program: Program): GeneratedCode {
     const text = v.type === 'real' && value.kind === 'int' ? formatNumber(value.value, true) : px(value);
     out.line(`${v.name} = ${text}`);
   }
-  if (consts.length > 0 && program.body.length > 0) out.line('');
-  if (program.body.length === 0 && consts.length === 0) out.line('# (programa vazio)', null, true);
+  // Vetores e matrizes precisam ser criados com o tamanho (o Python não tem vetor de tamanho fixo).
+  const arrays = program.variables.filter((v) => v.dims);
+  for (const v of arrays) out.line(`${v.name} = ${pyArray(v.type, v.dims!)}`);
+  if (consts.length + arrays.length > 0 && program.body.length > 0) out.line('');
+  if (program.body.length === 0 && consts.length === 0 && arrays.length === 0) out.line('# (programa vazio)', null, true);
   program.body.forEach(statement);
 
   const notes: string[] = [];
@@ -239,4 +245,12 @@ export function generatePython(program: Program): GeneratedCode {
   }
   if (readsType(program, vars, 'real')) notes.push('No Python, digite os números reais com ponto (7.5), e não com vírgula.');
   return { language: 'python', lines: out.lines, notes };
+}
+
+const PY_ZERO: Record<DataType, string> = { inteiro: '0', real: '0.0', cadeia: '""', caracter: '" "', logico: 'False' };
+
+/** `[0.0] * 5` ou, para matriz, `[[0] * 4 for _ in range(3)]` (cada linha é uma lista nova). */
+function pyArray(type: DataType, dims: number[]): string {
+  const row = `[${PY_ZERO[type]}] * ${dims[dims.length - 1]}`;
+  return dims.length === 2 ? `[${row} for _ in range(${dims[0]})]` : row;
 }

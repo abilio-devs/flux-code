@@ -21,18 +21,19 @@ export function generatePortugol(program: Program): GeneratedCode {
   const out = new Writer();
   const fx = (e: Expr) => formatExpr(e, vars);
   const name = (id: string) => vars.get(id)?.name ?? '???';
+  const target = (id: string, indices?: Expr[]) => `${name(id)}${(indices ?? []).map((i) => `[${fx(i)}]`).join('')}`;
 
   const statement = (s: Statement): void => {
     switch (s.kind) {
       case 'read':
         if (s.prompt) out.line(`escreva(${quoteText(s.prompt)})`, s.id);
-        out.line(`leia(${name(s.varId)})`, s.id);
+        out.line(`leia(${target(s.varId, s.indices)})`, s.id);
         break;
       case 'write':
         out.line(`escreva(${writeArgs(s.parts, !s.sameLine, vars)})`, s.id);
         break;
       case 'assign':
-        out.line(`${name(s.varId)} = ${fx(s.value)}`, s.id);
+        out.line(`${target(s.varId, s.indices)} = ${fx(s.value)}`, s.id);
         break;
       case 'if':
         out.line(`se (${fx(s.cond)}) {`, s.id);
@@ -92,7 +93,7 @@ export function generatePortugol(program: Program): GeneratedCode {
   out.indented(() => {
     out.line('funcao inicio() {', null, true);
     out.indented(() => {
-      for (const v of program.variables) out.line(v.constValue ? `const ${v.type} ${v.name} = ${fx(v.constValue)}` : `${v.type} ${v.name}`);
+      for (const v of program.variables) out.line(v.constValue ? `const ${v.type} ${v.name} = ${fx(v.constValue)}` : `${v.type} ${v.name}${(v.dims ?? []).map((d) => `[${d}]`).join('')}`);
       if (program.variables.length > 0 && program.body.length > 0) out.line('');
       program.body.forEach(statement);
     });

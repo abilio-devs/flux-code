@@ -85,3 +85,20 @@ describe('exprToTokens', () => {
     expect(parsed(exprToTokens({ kind: 'real', value: 7 }))).toEqual({ kind: 'real', value: 7 });
   });
 });
+
+describe('fichas de vetor', () => {
+  it('notas [ i + 1 ] vira uma posição e volta igual', () => {
+    const tokens: Token[] = [{ kind: 'var', varId: 'n' }, { kind: 'lbracket' }, { kind: 'var', varId: 'i' }, { kind: 'op', op: '+' }, { kind: 'number', text: '1' }, { kind: 'rbracket' }];
+    const r = parseTokens(tokens);
+    expect(r).toEqual({
+      ok: true,
+      expr: { kind: 'index', varId: 'n', indices: [{ kind: 'binary', op: '+', left: { kind: 'var', varId: 'i' }, right: { kind: 'int', value: 1 } }] },
+    });
+    expect(r.ok && exprToTokens(r.expr)).toEqual(tokens);
+  });
+
+  it('colchete aberto ou vazio dá mensagem para o aluno', () => {
+    expect(parseTokens([{ kind: 'var', varId: 'n' }, { kind: 'lbracket' }, { kind: 'number', text: '0' }])).toMatchObject({ ok: false, message: expect.stringContaining('Falta fechar o colchete') });
+    expect(parseTokens([{ kind: 'var', varId: 'n' }, { kind: 'lbracket' }, { kind: 'rbracket' }])).toMatchObject({ ok: false, message: expect.stringContaining('vazios') });
+  });
+});

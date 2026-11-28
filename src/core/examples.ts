@@ -203,6 +203,26 @@ const calculadora: Program = (() => {
   };
 })();
 
+const notasDaTurma: Program = (() => {
+  const b = builder('nt');
+  const at = (name: string, ...indices: Expr[]): Expr => ({ kind: 'index', varId: `v_${name}`, indices });
+  return {
+    version: 1,
+    name: 'Notas da turma (vetor)',
+    variables: [{ id: 'v_notas', name: 'notas', type: 'real', dims: [5] }, variable('i', 'inteiro'), variable('soma', 'real'), variable('media', 'real')],
+    body: [
+      b.atrib('soma', int(0)),
+      b.para('i', int(0), int(4), [
+        { kind: 'read', id: 'nt_leia', varId: 'v_notas', indices: [ref('i')], prompt: 'Nota do aluno: ' },
+        b.atrib('soma', op('+', ref('soma'), at('notas', ref('i')))),
+      ]),
+      b.atrib('media', op('/', ref('soma'), int(5))),
+      b.escreva(txt('Média da turma: '), ref('media')),
+      b.para('i', int(0), int(4), [b.se(op('>', at('notas', ref('i')), ref('media')), [b.escreva(txt('Acima da média: '), at('notas', ref('i')))])]),
+    ],
+  };
+})();
+
 export interface Example {
   program: Program;
   /** O que o exemplo ensina (aparece no cartão). */
@@ -220,4 +240,5 @@ export const EXAMPLES: readonly Example[] = [
   { program: tabuada, topic: 'Repetição com Para', sampleInputs: ['7'] },
   { program: fatorial, topic: 'Acumular dentro do Para', sampleInputs: ['5'] },
   { program: calculadora, topic: 'Menu com Escolha e Faça-enquanto', sampleInputs: ['1', '2', '3.5', '7', '2', '10', '4', '0'] },
+  { program: notasDaTurma, topic: 'Vetor: guardar várias notas e comparar', sampleInputs: ['7', '5.5', '9', '3', '10'] },
 ];

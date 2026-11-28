@@ -43,6 +43,11 @@ const escolha = (varId: string, cases: [Expr[], Statement[]][], otherwise: State
 const pare = (): Statement => ({ kind: 'break', id: id() });
 const comentario = (text: string): Statement => ({ kind: 'comment', id: id(), text });
 const constante = (name: string, type: DataType, value: Expr): Variable => ({ id: name, name, type, constValue: value });
+const vetor = (name: string, type: DataType, ...dims: number[]): Variable => ({ id: name, name, type, dims });
+const pos = (varId: string, ...indices: Expr[]): Expr => ({ kind: 'index', varId, indices });
+const atribPos = (varId: string, indices: Expr[], value: Expr): Statement => ({ kind: 'assign', id: id(), varId, indices, value });
+const leiaPos = (varId: string, indices: Expr[], prompt?: string): Statement =>
+  prompt ? { kind: 'read', id: id(), varId, indices, prompt } : { kind: 'read', id: id(), varId, indices };
 const variavel = (name: string, type: DataType): Variable => ({ id: name, name, type });
 const prog = (name: string, variables: Variable[], body: Statement[]): Program => ({ version: 1, name, variables, body });
 
@@ -220,6 +225,50 @@ export const CASES: Case[] = [
       escreva(txt('Voltas: '), v('VOLTAS')),
     ]),
     inputs: ['2'],
+  },  {
+    name: 'vetor: notas acima da média',
+    program: prog('Notas', [vetor('notas', 'real', 5), variavel('i', 'inteiro'), variavel('soma', 'real'), variavel('media', 'real')], [
+      atrib('soma', int(0)),
+      para('i', int(0), int(4), 1, [leiaPos('notas', [v('i')], 'Nota: '), atrib('soma', op('+', v('soma'), pos('notas', v('i'))))]),
+      atrib('media', op('/', v('soma'), int(5))),
+      escreva(txt('Média: '), v('media')),
+      para('i', int(0), int(4), 1, [se(op('>', pos('notas', v('i')), v('media')), [escreva(txt('Acima: '), pos('notas', v('i')))])]),
+    ]),
+    inputs: ['7', '5.5', '9', '3', '10'],
+  },
+  {
+    name: 'vetor: maior valor e posição, de trás para frente',
+    program: prog('Maior', [vetor('v', 'inteiro', 6), variavel('i', 'inteiro'), variavel('maior', 'inteiro'), variavel('onde', 'inteiro')], [
+      para('i', int(0), int(5), 1, [atribPos('v', [v('i')], op('%', op('*', grp(op('+', v('i'), int(3))), int(7)), int(10)))]),
+      atrib('maior', pos('v', int(0))),
+      atrib('onde', int(0)),
+      para('i', int(5), int(1), -1, [se(op('>', pos('v', v('i')), v('maior')), [atrib('maior', pos('v', v('i'))), atrib('onde', v('i'))])]),
+      escreva(txt('Maior: '), v('maior'), txt(' na posição '), v('onde')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'vetor de cadeia com busca e pare',
+    program: prog('Busca', [vetor('nomes', 'cadeia', 3), variavel('i', 'inteiro'), variavel('alvo', 'cadeia'), variavel('achou', 'logico')], [
+      para('i', int(0), int(2), 1, [leiaPos('nomes', [v('i')], 'Nome: ')]),
+      leia('alvo', 'Procurar: '),
+      atrib('achou', bool(false)),
+      para('i', int(0), int(2), 1, [se(op('==', pos('nomes', v('i')), v('alvo')), [atrib('achou', bool(true)), pare()])]),
+      escreva(txt('Achou? '), v('achou'), txt(' (parou em '), v('i'), txt(')')),
+    ]),
+    inputs: ['Ana Maria', 'Bia', 'Caio', 'Bia'],
+  },
+  {
+    name: 'matriz: soma de cada linha',
+    program: prog('Matriz', [vetor('m', 'inteiro', 3, 4), variavel('l', 'inteiro'), variavel('c', 'inteiro'), variavel('soma', 'inteiro')], [
+      para('l', int(0), int(2), 1, [para('c', int(0), int(3), 1, [atribPos('m', [v('l'), v('c')], op('*', grp(op('+', v('l'), int(1))), grp(op('+', v('c'), int(1)))))])]),
+      para('l', int(0), int(2), 1, [
+        atrib('soma', int(0)),
+        para('c', int(0), int(3), 1, [atribPos('m', [v('l'), v('c')], op('+', pos('m', v('l'), v('c')), int(1))), atrib('soma', op('+', v('soma'), pos('m', v('l'), v('c'))))]),
+        escreva(txt('Linha '), v('l'), txt(': '), v('soma')),
+      ]),
+    ]),
+    inputs: [],
   },  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
   ...EXAMPLES.map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
 ];

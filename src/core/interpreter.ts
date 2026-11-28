@@ -37,6 +37,8 @@ export interface Step {
   branch?: boolean;
   /** Escolha: caso escolhido (-1 = caso contrário). */
   caseIndex?: number;
+  /** Vetor/matriz: posição (na ordem das linhas) que mudou. */
+  changedCell?: number;
 }
 
 /** Lançado pelo Pare; a repetição mais próxima pega e termina. */
@@ -45,9 +47,21 @@ class BreakSignal {}
 export interface InputRequest {
   blockId: string;
   varId: string;
+  /** Nome para mostrar: `idade` ou `notas[2]`. */
   varName: string;
   type: DataType;
 }
+
+/** Vetor ou matriz no teste de mesa. */
+export interface ArrayCell {
+  kind: 'array';
+  dims: number[];
+  items: (Value | undefined)[];
+}
+
+export type TableValue = Value | ArrayCell | undefined;
+
+export const isArrayCell = (v: TableValue): v is ArrayCell => v !== undefined && 'kind' in v && v.kind === 'array';
 
 export interface ConsoleSegment {
   text: string;
@@ -62,9 +76,11 @@ export interface TableRow {
   nodeKey: string;
   label: string;
   /** Valores na ordem de `program.variables` (undefined = ainda sem valor). */
-  values: (Value | undefined)[];
+  values: TableValue[];
   /** Coluna que mudou nesta linha. */
   changedIndex: number;
+  /** Vetor/matriz: posição que mudou. */
+  changedCell?: number;
 }
 
 export type ExecStatus = 'ready' | 'running' | 'input' | 'done' | 'error';
@@ -106,6 +122,8 @@ export class Execution {
 
   private readonly vars: VarLookup;
   private readonly values = new Map<string, Value>();
+  /** Vetores e matrizes: as posições em fila (linha por linha). */
+  private readonly arrays = new Map<string, (Value | undefined)[]>();
   private readonly gen: Run;
   /** Laços em andamento (o de dentro por último), para a mensagem de laço infinito. */
   private readonly loops: Statement[] = [];
@@ -126,6 +144,11 @@ export class Execution {
 
   value(varId: string): Value | undefined {
     return this.values.get(varId);
+  }
+
+  /** Posições de um vetor/matriz (undefined = sem valor). */
+  arrayItems(varId: string): readonly (Value | undefined)[] | undefined {
+    return this.arrays.get(varId);
   }
 
   /** Dá um passo. Não faz nada se terminou ou se está esperando o Leia. */
@@ -212,8 +235,12 @@ export class Execution {
       n: this.stepCount,
       nodeKey: s.nodeKey,
       label: this.labelOf(s.nodeKey),
-      values: this.program.variables.map((v) => this.values.get(v.id)),
+      values: this.program.variables.map((v): TableValue => {
+        const items = this.arrays.get(v.id);
+        return items && v.dims ? { kind: 'array', dims: v.dims, items: items.slice() } : this.values.get(v.id);
+      }),
       changedIndex: index,
+      changedCell: s.changedCell,
     });
     if (this.rows.length > MAX_TABLE_ROWS) {
       this.rows.shift();
@@ -258,6 +285,9 @@ export class Execution {
   // ---- Execução dos blocos ----
 
   private *run(): Run {
+    for (const v of this.program.variables) {
+      if (v.dims) this.arrays.set(v.id, new Array(v.dims.reduce((a, b) => a * b, 1)).fill(undefined));
+    }
     // Constantes já começam com o valor delas.
     for (const v of this.program.variables) {
       if (v.constValue) this.values.set(v.id, convertTo(v.type, this.evaluate(v.constValue, START_KEY)));
@@ -286,11 +316,16 @@ export class Execution {
     switch (s.kind) {
       case 'read': {
         const v = this.variable(s.varId, s.id);
+        const cell = s.indices ? this.cell(v.id, s.indices, s.id) : undefined;
+        const target = cell ? `${v.name}${cell.text}` : v.name;
         if (s.prompt) this.write(s.prompt, 'out');
-        const value = yield { type: 'input', request: { blockId: s.id, varId: v.id, varName: v.name, type: v.type } };
+        const value = yield { type: 'input', request: { blockId: s.id, varId: v.id, varName: target, type: v.type } };
         if (!value) throw new RunError(s.id, 'O Leia não recebeu nenhum valor.');
-        this.values.set(v.id, convertTo(v.type, value));
-        yield step({ nodeKey: s.id, kind: 'read', lines: [`leia(${v.name})`, `${v.name} = ${literalValue(this.values.get(v.id)!)}`], changed: v.id });
+        const stored = convertTo(v.type, value);
+        if (cell) this.arrays.get(v.id)![cell.flat] = stored;
+        else this.values.set(v.id, stored);
+        const code = s.indices ? `${v.name}${s.indices.map((i) => `[${formatExpr(i, this.vars)}]`).join('')}` : v.name;
+        yield step({ nodeKey: s.id, kind: 'read', lines: [`leia(${code})`, `${target} = ${literalValue(stored)}`], changed: v.id, changedCell: cell?.flat });
         break;
       }
       case 'write': {
@@ -309,11 +344,14 @@ export class Execution {
       }
       case 'assign': {
         const v = this.variable(s.varId, s.id);
-        const prefix = `${v.name} = `;
-        const before = [prefix + formatExpr(s.value, this.vars), prefix + this.substitute(s.value)];
+        const cell = s.indices ? this.cell(v.id, s.indices, s.id) : undefined;
+        const code = s.indices ? `${v.name}${s.indices.map((i) => `[${formatExpr(i, this.vars)}]`).join('')} = ` : `${v.name} = `;
+        const prefix = cell ? `${v.name}${cell.text} = ` : `${v.name} = `;
+        const before = [code + formatExpr(s.value, this.vars), prefix + this.substitute(s.value)];
         const value = convertTo(v.type, this.evaluate(s.value, s.id));
-        this.values.set(v.id, value);
-        yield step({ nodeKey: s.id, kind: 'assign', lines: dedupe([...before, prefix + literalValue(value)]), changed: v.id });
+        if (cell) this.arrays.get(v.id)![cell.flat] = value;
+        else this.values.set(v.id, value);
+        yield step({ nodeKey: s.id, kind: 'assign', lines: dedupe([...before, prefix + literalValue(value)]), changed: v.id, changedCell: cell?.flat });
         break;
       }
       case 'if': {
@@ -394,10 +432,21 @@ export class Execution {
 
   /** Expressão com os valores no lugar das variáveis: `(7.0 + 8.0) / 2`. */
   private substitute(expr: Expr): string {
-    return formatExpr(expr, this.vars, (id) => {
-      const val = this.values.get(id);
-      return val ? this.wrapNegative(val) : '?';
-    });
+    return formatExpr(
+      expr,
+      this.vars,
+      (id) => {
+        const val = this.values.get(id);
+        return val ? this.wrapNegative(val) : '?';
+      },
+      (ie) => {
+        try {
+          return this.wrapNegative(this.evaluate(ie, START_KEY));
+        } catch {
+          return '?';
+        }
+      },
+    );
   }
 
   private wrapNegative(val: Value): string {
@@ -427,6 +476,27 @@ export class Execution {
       at,
       `A variável “${name}” ainda não tem valor. Antes de usar “${name}”, guarde um valor nela com um Leia ou uma atribuição.`,
     );
+  }
+
+  /** Calcula a posição (com conferência dos limites). `text` = "[2]" ou "[1][3]". */
+  private cell(varId: string, indices: Expr[], at: string): { flat: number; text: string } {
+    const v = this.variable(varId, at);
+    const dims = v.dims;
+    if (!dims || dims.length !== indices.length) throw this.typeError(at);
+    let flat = 0;
+    const parts: number[] = [];
+    indices.forEach((ie, k) => {
+      const iv = this.evaluate(ie, at);
+      if (iv.type !== 'inteiro') throw this.typeError(at);
+      const size = dims[k]!;
+      if (iv.v < 0 || iv.v >= size) {
+        const what = dims.length === 1 ? 'A posição' : k === 0 ? 'A linha' : 'A coluna';
+        throw new RunError(at, `${what} ${iv.v} não existe em “${v.name}”${this.where(at)}: vai de 0 até ${size - 1}.`);
+      }
+      parts.push(iv.v);
+      flat = flat * size + iv.v;
+    });
+    return { flat, text: parts.map((p) => `[${p}]`).join('') };
   }
 
   private condition(expr: Expr, at: string): boolean {
@@ -464,6 +534,13 @@ export class Execution {
         return { type: 'logico', v: expr.value };
       case 'var':
         return this.get(expr.varId, at);
+      case 'index': {
+        const { flat, text } = this.cell(expr.varId, expr.indices, at);
+        const val = this.arrays.get(expr.varId)?.[flat];
+        if (val) return val;
+        const name = this.variable(expr.varId, at).name;
+        throw new RunError(at, `A posição ${name}${text} ainda não tem valor. Guarde um valor nela antes (com um Leia ou uma atribuição).`);
+      }
       case 'group':
         return this.evaluate(expr.inner, at);
       case 'unary': {

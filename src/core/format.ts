@@ -76,6 +76,18 @@ export function blockLabel(stmt: Statement, vars: VarLookup, max = 40): string {
     case 'for':
       s = `Para ${name(stmt.varId)} de ${fx(stmt.from)} até ${fx(stmt.to)}`;
       break;
+    case 'dowhile':
+      s = `Faça… enquanto ${fx(stmt.cond)}`;
+      break;
+    case 'switch':
+      s = `Escolha ${name(stmt.varId)}`;
+      break;
+    case 'break':
+      s = 'Pare';
+      break;
+    case 'comment':
+      s = `// ${stmt.text}`;
+      break;
   }
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }

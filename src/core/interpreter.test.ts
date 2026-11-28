@@ -190,3 +190,30 @@ describe('leitura do que o aluno digita', () => {
     expect(parseInput('Verdadeiro', 'logico', 'ok')).toEqual({ ok: true, value: { type: 'logico', v: true } });
   });
 });
+
+describe('Fase 7 no passo a passo', () => {
+  const x: Variable = { id: 'x', name: 'x', type: 'inteiro' };
+
+  it('Escolha explica o caso escolhido e diz qual coluna seguiu', () => {
+    const p = program([x], [
+      { kind: 'assign', id: 'a', varId: 'x', value: int(2) },
+      { kind: 'switch', id: 's', varId: 'x', cases: [{ values: [int(1)], body: [] }, { values: [int(2), int(3)], body: [write('w', text('dois'))] }], default: [] },
+    ]);
+    const e = new Execution(p);
+    e.step();
+    e.step();
+    expect(e.step()).toMatchObject({ kind: 'switch', caseIndex: 1, lines: ['escolha (x)', 'x vale 2', 'segue pelo caso 2, 3'] });
+    expect(runProgram(p).output).toBe('dois\n');
+  });
+
+  it('Comentário não gasta passo e Pare aparece como passo', () => {
+    const p = program([x], [
+      { kind: 'comment', id: 'c', text: 'oi' },
+      { kind: 'while', id: 'w', cond: { kind: 'bool', value: true }, body: [{ kind: 'break', id: 'b' }] },
+    ]);
+    const kinds: string[] = [];
+    const e = new Execution(p);
+    while (!e.finished) kinds.push(e.step()?.kind ?? 'fim');
+    expect(kinds).toEqual(['start', 'while', 'break', 'end']);
+  });
+});

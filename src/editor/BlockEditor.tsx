@@ -10,6 +10,7 @@ import { ExpressionKeyboard, type Expectation } from './ExpressionKeyboard';
 import { PanelHeader, Sheet } from './Sheet';
 import { VariableSheet } from './VariableSheet';
 import { VarPicker } from './VarPicker';
+import { CaseValueSheet } from './CaseValueSheet';
 
 export type BlockEditorMode = { kind: 'new'; stmtKind: StatementKind } | { kind: 'edit'; stmt: Statement };
 
@@ -36,6 +37,10 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   while: 'Os blocos de dentro repetem enquanto a condição for verdadeira.',
   for: 'A variável contadora começa no “De”, aumenta o “Passo” a cada volta e para depois do “Até”.',
   write: 'Para mostrar uma frase, toque em “Texto” no teclado de fichas.',
+  dowhile: 'Os blocos de dentro rodam uma vez e repetem enquanto a condição for verdadeira.',
+  switch: 'O programa segue pelo caso que tem o valor da variável. Se nenhum tiver, vai pelo “outro”. Cada caso termina sozinho.',
+  break: 'Coloque dentro de um Enquanto, Para ou Faça-enquanto (normalmente dentro de um Se): o programa sai da repetição na hora.',
+  comment: 'O comentário não executa: serve para explicar o seu raciocínio. Ele aparece no código gerado.',
 };
 
 export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose }: Props) {
@@ -45,6 +50,9 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
   const [editing, setEditing] = useState<ExprTarget | null>(null);
   const [newVar, setNewVar] = useState<{ presetType?: DataType } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Escolha: em qual caso está sendo adicionado um valor. */
+  const [addingValue, setAddingValue] = useState<number | null>(null);
+  const commentId = useId();
   const promptId = useId();
 
   const vars = useMemo(() => varLookup(program.variables), [program.variables]);
@@ -102,7 +110,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
         break;
       case 'cond':
         initial = draft.cond;
-        title = kind === 'if' ? 'Condição do Se' : 'Condição do Enquanto';
+        title = kind === 'if' ? 'Condição do Se' : kind === 'while' ? 'Condição do Enquanto' : 'Condição do Faça-enquanto';
         expect = { mode: 'exact', type: 'logico', message: 'A condição precisa dar verdadeiro ou falso' };
         break;
       case 'from':
@@ -160,6 +168,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
               value={draft.varId}
               onChange={(varId) => update({ varId })}
               onCreate={() => setNewVar({})}
+              filter={(v) => !v.constValue}
               emptyHint="Crie uma variável para guardar o valor."
             />
           )}
@@ -221,7 +230,88 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
           )}
 
           {kind === 'assign' && exprButton('value', 'Valor', 'Toque para montar o cálculo')}
-          {(kind === 'if' || kind === 'while') && exprButton('cond', 'Condição', 'Toque para montar a condição')}
+          {(kind === 'if' || kind === 'while' || kind === 'dowhile') &&
+            exprButton('cond', kind === 'dowhile' ? 'Repete enquanto' : 'Condição', 'Toque para montar a condição')}
+
+          {kind === 'switch' && (
+            <>
+              <VarPicker
+                label="Escolher pelo valor de"
+                variables={program.variables}
+                value={draft.varId}
+                onChange={(varId) => update({ varId, cases: draft.cases.map((c) => ({ ...c, values: [] })) })}
+                onCreate={() => setNewVar({ presetType: 'inteiro' })}
+                filter={(v) => v.type === 'inteiro' || v.type === 'caracter'}
+                emptyHint="O Escolha precisa de uma variável inteiro ou caracter (ex.: opcao)."
+              />
+              <div className="field">
+                <span className="field__label">Casos</span>
+                {draft.cases.map((c, i) => (
+                  <div key={i} className="case-row">
+                    <span className="case-row__label">Caso {i + 1}</span>
+                    <div className="case-row__values">
+                      {c.values.map((v, j) => (
+                        <button
+                          key={j}
+                          type="button"
+                          className="chip chip--var"
+                          aria-label={`Tirar o valor ${formatExpr(v, vars)}`}
+                          onClick={() =>
+                            update({ cases: draft.cases.map((cc, k) => (k === i ? { ...cc, values: cc.values.filter((_, m) => m !== j) } : cc)) })
+                          }
+                        >
+                          <code>{formatExpr(v, vars)}</code> ×
+                        </button>
+                      ))}
+                      <button type="button" className="chip chip--new" disabled={!target} onClick={() => setAddingValue(i)}>
+                        + valor
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Apagar o caso ${i + 1}`}
+                      disabled={c.body.length > 0 || draft.cases.length === 1}
+                      title={c.body.length > 0 ? 'Tire os blocos de dentro deste caso antes' : undefined}
+                      onClick={() => update({ cases: draft.cases.filter((_, k) => k !== i) })}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+                <button type="button" className="btn btn--soft" onClick={() => update({ cases: [...draft.cases, { values: [], body: [] }] })}>
+                  + Adicionar caso
+                </button>
+                <p className="field__hint">Os blocos de cada caso você coloca no fluxograma, pelo “+” da coluna do caso.</p>
+              </div>
+            </>
+          )}
+
+          {kind === 'comment' && (
+            <div className="field">
+              <label className="field__label" htmlFor={commentId}>
+                Comentário
+              </label>
+              <input
+                id={commentId}
+                className="input"
+                value={draft.text}
+                maxLength={120}
+                onChange={(e) => update({ text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    save();
+                  }
+                }}
+                placeholder="ex.: calcula a média das duas notas"
+                data-autofocus
+                enterKeyHint="done"
+              />
+            </div>
+          )}
 
           {kind === 'for' && (
             <>
@@ -231,7 +321,7 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
                 value={draft.varId}
                 onChange={(varId) => update({ varId })}
                 onCreate={() => setNewVar({ presetType: 'inteiro' })}
-                filter={(v) => v.type === 'inteiro'}
+                filter={(v) => v.type === 'inteiro' && !v.constValue}
                 emptyHint="O Para precisa de uma variável do tipo inteiro (ex.: i)."
               />
               <div className="field-row">
@@ -314,6 +404,16 @@ export function BlockEditor({ program, mode, canMoveUp, canMoveDown, onSave, onD
       </Sheet>
       {keyboard}
       {varSheet}
+      {addingValue !== null && target && (target.type === 'inteiro' || target.type === 'caracter') && (
+        <CaseValueSheet
+          type={target.type}
+          onClose={() => setAddingValue(null)}
+          onAdd={(value) => {
+            update({ cases: draft.cases.map((c, k) => (k === addingValue ? { ...c, values: [...c.values, value] } : c)) });
+            setAddingValue(null);
+          }}
+        />
+      )}
     </>
   );
 }

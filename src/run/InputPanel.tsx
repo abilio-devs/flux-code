@@ -46,7 +46,7 @@ export function InputPanel({ request, onSubmit }: Props) {
   );
 }
 
-function NumberPad({ decimal, onSend, onChange }: { decimal: boolean; onSend(t: string): void; onChange(): void }) {
+export function NumberPad({ decimal, onSend, onChange }: { decimal: boolean; onSend(t: string): void; onChange(): void }) {
   const [text, setText] = useState('');
   // Ref atualizada na hora: um Enter logo depois de um número precisa ver o número.
   const textRef = useRef(text);

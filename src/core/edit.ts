@@ -12,8 +12,13 @@ import {
   type Variable,
 } from './ast';
 
-/** Qual lista de blocos dentro de um bloco: corpo de laço, ou caminho Sim/Não do Se. */
-export type Branch = 'body' | 'then' | 'else';
+/**
+ * Qual lista de blocos dentro de um bloco: corpo de laço, caminho Sim/Não do Se,
+ * ou um caso do Escolha (`case:0`, `case:1`... e `default` = caso contrário).
+ */
+export type Branch = 'body' | 'then' | 'else' | 'default' | `case:${number}`;
+
+const caseIndex = (branch: Branch): number => (branch.startsWith('case:') ? Number(branch.slice(5)) : -1);
 
 /** Uma lista de blocos: a principal (parentId null) ou a de dentro de um bloco. */
 export interface ListRef {
@@ -42,7 +47,10 @@ export function branchesOf(stmt: Statement): Branch[] {
       return ['then', 'else'];
     case 'while':
     case 'for':
+    case 'dowhile':
       return ['body'];
+    case 'switch':
+      return [...stmt.cases.map((_, i): Branch => `case:${i}`), 'default'];
     default:
       return [];
   }
@@ -54,7 +62,10 @@ export function getList(stmt: Statement, branch: Branch): Statement[] | undefine
       return branch === 'then' ? stmt.then : branch === 'else' ? stmt.else : undefined;
     case 'while':
     case 'for':
+    case 'dowhile':
       return branch === 'body' ? stmt.body : undefined;
+    case 'switch':
+      return branch === 'default' ? stmt.default : stmt.cases[caseIndex(branch)]?.body;
     default:
       return undefined;
   }
@@ -63,7 +74,11 @@ export function getList(stmt: Statement, branch: Branch): Statement[] | undefine
 function withList(stmt: Statement, branch: Branch, list: Statement[]): Statement {
   if (stmt.kind === 'if' && branch === 'then') return { ...stmt, then: list };
   if (stmt.kind === 'if' && branch === 'else') return { ...stmt, else: list };
-  if ((stmt.kind === 'while' || stmt.kind === 'for') && branch === 'body') return { ...stmt, body: list };
+  if ((stmt.kind === 'while' || stmt.kind === 'for' || stmt.kind === 'dowhile') && branch === 'body') return { ...stmt, body: list };
+  if (stmt.kind === 'switch' && branch === 'default') return { ...stmt, default: list };
+  if (stmt.kind === 'switch' && stmt.cases[caseIndex(branch)]) {
+    return { ...stmt, cases: stmt.cases.map((c, i) => (i === caseIndex(branch) ? { ...c, body: list } : c)) };
+  }
   throw new Error(`O bloco ${stmt.id} (${stmt.kind}) não tem a lista "${branch}"`);
 }
 
@@ -188,7 +203,7 @@ export function deleteVariable(program: Program, id: string): Program {
 }
 
 export function statementUsesVar(stmt: Statement, varId: string): boolean {
-  if ((stmt.kind === 'read' || stmt.kind === 'assign' || stmt.kind === 'for') && stmt.varId === varId) return true;
+  if ((stmt.kind === 'read' || stmt.kind === 'assign' || stmt.kind === 'for' || stmt.kind === 'switch') && stmt.varId === varId) return true;
   return statementExprs(stmt).some((e) => exprVarIds(e).includes(varId));
 }
 

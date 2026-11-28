@@ -13,7 +13,7 @@
 - [x] Protótipo visual das telas (Editor, Inserir bloco, Montar expressão, Executar, Código). Link no CLAUDE.md, §11
 - [ ] Validar o protótipo com o professor
 - [ ] (Opcional) Mostrar o protótipo para alguns alunos e anotar reações
-- [ ] Responder as "Perguntas em aberto" do CLAUDE.md (nome, vetores/funções, faca-enquanto/escolha)
+- [~] Responder as "Perguntas em aberto" do CLAUDE.md (nome, vetores/funções e faca-enquanto/escolha respondidos em 2026-11-27; falta validar no Portugol Webstudio)
 
 ## Fase 1 — Fundação ✅ (2026-11-27)
 - [x] Criar o projeto (Vite + React + TypeScript)
@@ -97,6 +97,42 @@
 - [ ] Coletar feedback e corrigir
 - [ ] Versão 1.0
 
+## Fase 7 — Mais comandos (no fluxograma atual) ✅ (2026-11-27)
+> Escopo ampliado em 2026-11-27 (CLAUDE.md, "Decisões tomadas"). O piloto da Fase 6 pode acontecer em paralelo com a versão já publicada.
+- [x] **Faça-enquanto** (repete pelo menos uma vez; hexágono com a condição embaixo)
+- [x] **Escolha-caso** no padrão do Python: cada caso termina sozinho; vários valores por caso; coluna "outro"; o caso seguido acende na execução
+- [x] **Pare** dentro de Enquanto, Para e Faça-enquanto (recusado fora de repetição e direto num caso do Escolha)
+- [x] **Constantes** (`const real PI = 3.14`), interruptor "Constante" na variável; não aceitam Leia nem atribuição
+- [x] **Comentário** (folha amarela tracejada; não gasta passo; vira `//` ou `#`)
+- [x] Interpretador, geradores (Portugol, Python, C++) e testes de equivalência (6 programas novos, incluindo o exemplo "Calculadora com menu")
+
+## Fase 8 — Vetores e matrizes
+- [ ] Variável do tipo vetor (tamanho fixo) e matriz (linhas × colunas) na faixa de variáveis
+- [ ] Ficha `v[ i ]` no teclado de fichas; atribuir e ler posição; Leia direto numa posição
+- [ ] Teste de mesa mostra o vetor como uma fileira de casinhas (e a matriz como tabela)
+- [ ] Erro de aluno para posição que não existe
+- [ ] Geradores + equivalência (ex.: média de 5 notas, maior do vetor, busca, matriz de notas)
+
+## Fase 9 — Área de trabalho
+- [ ] **Arrastar bloco com o dedo:** toque longo para pegar, o bloco segue o dedo, os encaixes válidos acendem como ímãs, solta e encaixa (o mais perto ganha); rolagem automática perto da borda; soltar fora cancela
+- [ ] Os botões ⇄ Mover e ↑ ↓ continuam (nunca depender só de arrastar)
+- [ ] **Área de trabalho infinita** (arrastar com um dedo, pinça para zoom) com **cartões**: o programa principal e, depois, cada função
+- [ ] Cartões se arrastam pelo cabeçalho e **grudam na grade**; posição salva no programa; botão "Organizar"
+- [ ] Formato do programa **versão 2** com migração da versão 1 (links, QR e backups antigos continuam abrindo)
+
+## Fase 10 — Funções
+- [ ] Criar função (nome, parâmetros com tipo, tipo de retorno ou "vazio") como um cartão novo
+- [ ] Blocos **Chamar função** e **Retorne**; chamada também como ficha nas expressões
+- [ ] Variáveis locais × do programa (escopo) na faixa de variáveis de cada cartão
+- [ ] Execução: entrar e sair da função no passo a passo (o cartão da função acende), pilha de chamadas no teste de mesa, recursão com limite
+- [ ] Geradores (protótipos no C++, `def` no Python) + equivalência
+
+## Fase 11 — Funções prontas
+- [ ] Matemática: potência, raiz quadrada, arredondar, valor absoluto
+- [ ] Util: sortear número (jogos) e aguardar
+- [ ] Texto: tamanho, pegar um pedaço, maiúsculas/minúsculas
+- [ ] Tipos: texto ↔ número
+- [ ] Na ficha "ƒ" do teclado, com explicação curta de cada uma; tradução para Python e C++
 ---
 
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)
@@ -104,6 +140,5 @@
 - [ ] Modo Arduino (setup/loop, LED e botão simulados)
 - [ ] Gerador Java
 - [ ] Estilo VisuAlg
-- [ ] Vetores e funções (se não entrarem no MVP)
 - [ ] Painel do professor / turmas (servidor + LGPD)
 - [ ] Play Store via Capacitor

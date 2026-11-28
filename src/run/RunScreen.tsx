@@ -134,7 +134,7 @@ export function RunScreen({ program, exec, onExec: setExec, speed, onSpeed: setS
       <TopBar title={program.name} onOpenList={onOpenList} />
 
       <div className="run__flow">
-        <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} activeBranch={exec.status === 'error' ? undefined : exec.current?.branch} />
+        <FlowChart layout={layout} activeKey={exec.current?.nodeKey ?? null} activeTone={tone} activeBranch={exec.status === 'error' ? undefined : exec.current?.branch} activeCase={exec.status === 'error' ? undefined : exec.current?.caseIndex} />
       </div>
 
       <section className={`run__explain run__explain--${exec.status}`} aria-live="polite" aria-label="O que aconteceu neste passo">

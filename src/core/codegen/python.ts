@@ -6,7 +6,7 @@
  * - texto + número precisa de `str()`;
  * - `para` vira `range`, ou `while` quando o `range` daria resultado diferente.
  */
-import { walkStatements, type DataType, type Expr, type ForStmt, type Program, type Statement } from '../ast';
+import { childLists, walkStatements, type DataType, type Expr, type ForStmt, type Program, type Statement } from '../ast';
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { COMPARISON, Writer, exprsOf, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
@@ -93,6 +93,7 @@ function forNeedsWhile(program: Program, loop: ForStmt): boolean {
   collect(loop.to);
   for (const s of walkStatements(loop.body)) {
     if ((s.kind === 'assign' || s.kind === 'read' || s.kind === 'for') && watched.has(s.varId)) return true;
+    // Um Pare dentro do Para: o range e o while dão o mesmo resultado, nada a fazer.
   }
   return readsOutside(program.body, loop);
 }
@@ -115,8 +116,7 @@ function readsOutside(list: Statement[], loop: ForStmt): boolean {
   for (const s of list) {
     if (s === loop) continue;
     if (exprsOf(s).some(mentions)) return true;
-    const children = s.kind === 'if' ? [s.then, s.else] : s.kind === 'while' || s.kind === 'for' ? [s.body] : [];
-    if (children.some((c) => readsOutside(c, loop))) return true;
+    if (childLists(s).some((c) => readsOutside(c, loop))) return true;
   }
   return false;
 }
@@ -190,10 +190,47 @@ export function generatePython(program: Program): GeneratedCode {
         block(s.body, s.id);
         break;
       }
+      case 'dowhile':
+        // Python não tem faça-enquanto: repete "para sempre" e sai quando a condição fica falsa.
+        out.line('while True:', s.id);
+        out.indented(() => {
+          s.body.forEach(statement);
+          out.line(`if not (${px(s.cond)}):`, s.id);
+          out.indented(() => out.line('break', s.id));
+        });
+        break;
+      case 'switch': {
+        // Padrão do Python: if/elif/else (cada caso termina sozinho).
+        const v = name(s.varId);
+        s.cases.forEach((c, i) => {
+          const test = c.values.map((x) => `${v} == ${px(x)}`).join(' or ');
+          out.line(`${i === 0 ? 'if' : 'elif'} ${test}:`, s.id);
+          block(c.body, s.id);
+        });
+        if (s.default.length > 0) {
+          out.line(s.cases.length > 0 ? 'else:' : 'if True:', s.id);
+          block(s.default, s.id);
+        }
+        break;
+      }
+      case 'break':
+        out.line('break', s.id);
+        break;
+      case 'comment':
+        out.line(`# ${s.text}`, s.id);
+        break;
     }
   };
 
-  if (program.body.length === 0) out.line('# (programa vazio)', null, true);
+  // Constantes: no Python é só um nome em MAIÚSCULAS por costume (aqui, o nome que o aluno deu).
+  const consts = program.variables.filter((v) => v.constValue);
+  for (const v of consts) {
+    const value = v.constValue!;
+    const text = v.type === 'real' && value.kind === 'int' ? formatNumber(value.value, true) : px(value);
+    out.line(`${v.name} = ${text}`);
+  }
+  if (consts.length > 0 && program.body.length > 0) out.line('');
+  if (program.body.length === 0 && consts.length === 0) out.line('# (programa vazio)', null, true);
   program.body.forEach(statement);
 
   const notes: string[] = [];

@@ -6,12 +6,12 @@
  * ponto de entrada/saída horizontal `cx` (a linha entra por cima e sai por
  * baixo nesse x). Sequências alinham as caixas pelo `cx`.
  */
-import type { ForStmt, IfStmt, Program, Statement, WhileStmt } from '../core/ast';
+import type { DoWhileStmt, ForStmt, IfStmt, Program, Statement, SwitchStmt, WhileStmt } from '../core/ast';
 import type { InsertAt, ListRef } from '../core/edit';
 import { formatExpr } from '../core/format';
 import { varLookup, type VarLookup } from '../core/typecheck';
 
-export type ShapeKind = 'terminal' | 'io' | 'process' | 'decision' | 'loop';
+export type ShapeKind = 'terminal' | 'io' | 'process' | 'decision' | 'loop' | 'stop' | 'note';
 
 export interface FlowNode {
   key: string;
@@ -41,9 +41,11 @@ export interface FlowLabel {
   x: number;
   y: number;
   text: string;
-  tone: 'yes' | 'no';
-  /** Bloco (Se ou laço) de onde sai o caminho. */
+  tone: 'yes' | 'no' | 'case';
+  /** Bloco (Se, laço ou Escolha) de onde sai o caminho. */
   owner: string;
+  /** Escolha: número do caso (-1 = caso contrário). */
+  caseIndex?: number;
 }
 
 export interface FlowInsert {
@@ -120,6 +122,14 @@ export function nodeText(stmt: Statement, vars: VarLookup): NodeText {
       const step = stmt.step !== 1 ? ` passo ${stmt.step}` : '';
       return { shape: 'loop', title: 'para', code: `${name(stmt.varId)} de ${fx(stmt.from)} até ${fx(stmt.to)}${step}`, sub: '' };
     }
+    case 'dowhile':
+      return { shape: 'loop', title: 'enquanto', code: fx(stmt.cond), sub: 'faça… (repete)' };
+    case 'switch':
+      return { shape: 'decision', title: 'escolha', code: name(stmt.varId), sub: '' };
+    case 'break':
+      return { shape: 'stop', title: 'Pare', code: '', sub: 'sai da repetição' };
+    case 'comment':
+      return { shape: 'note', title: '', code: '', sub: stmt.text };
   }
 }
 
@@ -136,7 +146,11 @@ function nodeSize(t: NodeText): { w: number; h: number } {
       // No losango o texto só cabe perto do meio: ~1,45x a largura do texto.
       return { w: clamp(tw * 1.45 + 28, 170, 320), h: 68 };
     case 'loop':
-      return { w: clamp(tw + 64, 170, 300), h: 48 };
+      return { w: clamp(tw + 64, 170, 300), h: t.sub ? 56 : 48 };
+    case 'stop':
+      return { w: 140, h: 48 };
+    case 'note':
+      return { w: clamp(t.sub.length * 6.6 + 32, 140, 280), h: 40 };
   }
 }
 
@@ -197,6 +211,10 @@ function layoutStatement(stmt: Statement, ctx: Ctx): Box {
     case 'while':
     case 'for':
       return layoutLoop(stmt, ctx);
+    case 'dowhile':
+      return layoutDoWhile(stmt, ctx);
+    case 'switch':
+      return layoutSwitch(stmt, ctx);
     default: {
       const node = statementNode(stmt, ctx);
       const box = emptyBox(node.w, node.w / 2);
@@ -283,6 +301,85 @@ function layoutLoop(stmt: WhileStmt | ForStmt, ctx: Ctx): Box {
     },
   );
   box.height = bodyBottom + SIZE.loopExit;
+  return box;
+}
+
+/**
+ * Faça-enquanto: o corpo vem primeiro; embaixo, o hexágono com a condição.
+ * Sim: a linha sobe pela esquerda e volta ao começo do corpo. Não: segue para baixo.
+ */
+function layoutDoWhile(stmt: DoWhileStmt, ctx: Ctx): Box {
+  const node = statementNode(stmt, ctx);
+  const body = layoutSequence(stmt.body, { parentId: stmt.id, branch: 'body' }, ctx, false);
+  const leftExt = Math.max(node.w / 2, body.cx);
+  const rightExt = Math.max(node.w / 2, body.width - body.cx);
+  const backX = 14;
+  const cx = backX + SIZE.loopLane + leftExt;
+  const box = emptyBox(cx + rightExt + 14, cx);
+  const joinY = 14;
+  box.edges.push({ points: [[cx, 0], [cx, joinY]], arrow: false });
+  place(box, body, cx - body.cx, joinY);
+  const nodeY = joinY + body.height;
+  box.nodes.push({ ...node, x: cx - node.w / 2, y: nodeY });
+  const midY = nodeY + node.h / 2;
+  box.edges.push({ points: [[cx - node.w / 2, midY], [backX, midY], [backX, joinY], [cx, joinY]], arrow: true });
+  const bottom = nodeY + node.h;
+  box.edges.push({ points: [[cx, bottom], [cx, bottom + SIZE.labelSpace]], arrow: false });
+  box.labels.push(
+    { x: backX, y: (joinY + midY) / 2, text: 'Sim', tone: 'yes', owner: stmt.id },
+    { x: cx, y: bottom + SIZE.labelSpace / 2, text: 'Não', tone: 'no', owner: stmt.id },
+  );
+  box.height = bottom + SIZE.labelSpace;
+  return box;
+}
+
+/** Texto do rótulo de um caso: os valores separados por vírgula. */
+function caseText(values: SwitchStmt['cases'][number]['values'], ctx: Ctx): string {
+  return values.map((v) => formatExpr(v, ctx.vars)).join(', ') || '?';
+}
+
+/** Escolha: losango e, embaixo, uma coluna por caso (e "outro" no fim), que se juntam. */
+function layoutSwitch(stmt: SwitchStmt, ctx: Ctx): Box {
+  const node = statementNode(stmt, ctx);
+  const columns = [
+    ...stmt.cases.map((c, i) => ({ seq: layoutSequence(c.body, { parentId: stmt.id, branch: `case:${i}` }, ctx, false), text: caseText(c.values, ctx), index: i })),
+    { seq: layoutSequence(stmt.default, { parentId: stmt.id, branch: 'default' }, ctx, false), text: 'outro', index: -1 },
+  ];
+  // Rótulos largos ("10, 20, 30") precisam de espaço na coluna.
+  const widths = columns.map((col) => Math.max(col.seq.width, col.text.length * 7.5 + 28));
+  const offsets: number[] = [];
+  let x = 0;
+  for (const w of widths) {
+    offsets.push(x);
+    x += w + SIZE.branchGap;
+  }
+  const centers0 = columns.map((col, i) => offsets[i]! + (widths[i]! - col.seq.width) / 2 + col.seq.cx);
+  const first = centers0[0]!;
+  const last = centers0[centers0.length - 1]!;
+  const mid0 = (first + last) / 2;
+  const shift = Math.max(0, node.w / 2 - mid0);
+  const cx = mid0 + shift;
+  const total = x - SIZE.branchGap;
+  const box = emptyBox(Math.max(shift + total, cx + node.w / 2), cx);
+  box.nodes.push({ ...node, x: cx - node.w / 2, y: 0 });
+  const splitY = node.h + SIZE.decisionStub;
+  const top = splitY + SIZE.labelSpace;
+  box.edges.push({ points: [[cx, node.h], [cx, splitY]], arrow: false }, { points: [[first + shift, splitY], [last + shift, splitY]], arrow: false });
+  let maxH = 0;
+  columns.forEach((col, i) => {
+    const c = centers0[i]! + shift;
+    box.edges.push({ points: [[c, splitY], [c, top]], arrow: false });
+    box.labels.push({ x: c, y: splitY + SIZE.labelSpace / 2, text: col.text, tone: col.index === -1 ? 'no' : 'case', owner: stmt.id, caseIndex: col.index });
+    place(box, col.seq, c - col.seq.cx, top);
+    maxH = Math.max(maxH, col.seq.height);
+  });
+  const mergeY = top + maxH + SIZE.merge;
+  columns.forEach((col, i) => {
+    const c = centers0[i]! + shift;
+    box.edges.push({ points: [[c, top + col.seq.height], [c, mergeY]], arrow: false });
+  });
+  box.edges.push({ points: [[first + shift, mergeY], [last + shift, mergeY]], arrow: false });
+  box.height = mergeY;
   return box;
 }
 

@@ -9,7 +9,7 @@
  * do Leia). A classe `Execution` guarda o estado que a tela mostra: valores,
  * console, teste de mesa, passo atual e erro.
  */
-import type { BinaryOp, DataType, Expr, Program, Statement, Variable } from './ast';
+import { childLists, type BinaryOp, type DataType, type Expr, type Program, type Statement, type Variable } from './ast';
 import { blockLabel, formatExpr } from './format';
 import { varLookup, type VarLookup } from './typecheck';
 import { INT_MAX, INT_MIN, convertTo, displayValue, intValue, literalValue, parseInput, realValue, type Value } from './values';
@@ -23,7 +23,7 @@ export const MAX_CONSOLE_LINES = 1000;
 export const START_KEY = 'inicio';
 export const END_KEY = 'fim';
 
-export type StepKind = 'start' | 'read' | 'write' | 'assign' | 'if' | 'while' | 'for-init' | 'for-check' | 'for-next' | 'end';
+export type StepKind = 'start' | 'read' | 'write' | 'assign' | 'if' | 'while' | 'for-init' | 'for-check' | 'for-next' | 'dowhile' | 'switch' | 'break' | 'end';
 
 export interface Step {
   /** Chave do bloco no fluxograma: o id do bloco, `inicio` ou `fim`. */
@@ -33,9 +33,14 @@ export interface Step {
   lines: string[];
   /** Variável que mudou neste passo. */
   changed?: string;
-  /** Resultado da condição (Se, Enquanto, Para). */
+  /** Resultado da condição (Se, Enquanto, Para, Faça-enquanto). */
   branch?: boolean;
+  /** Escolha: caso escolhido (-1 = caso contrário). */
+  caseIndex?: number;
 }
+
+/** Lançado pelo Pare; a repetição mais próxima pega e termina. */
+class BreakSignal {}
 
 export interface InputRequest {
   blockId: string;
@@ -224,8 +229,7 @@ export class Execution {
   private findStmt(list: Statement[], id: string): Statement | undefined {
     for (const s of list) {
       if (s.id === id) return s;
-      const lists = s.kind === 'if' ? [s.then, s.else] : s.kind === 'while' || s.kind === 'for' ? [s.body] : [];
-      for (const l of lists) {
+      for (const l of childLists(s)) {
         const found = this.findStmt(l, id);
         if (found) return found;
       }
@@ -254,6 +258,10 @@ export class Execution {
   // ---- Execução dos blocos ----
 
   private *run(): Run {
+    // Constantes já começam com o valor delas.
+    for (const v of this.program.variables) {
+      if (v.constValue) this.values.set(v.id, convertTo(v.type, this.evaluate(v.constValue, START_KEY)));
+    }
     yield step({ nodeKey: START_KEY, kind: 'start', lines: ['O programa começou.'] });
     yield* this.runList(this.program.body);
     yield step({ nodeKey: END_KEY, kind: 'end', lines: ['O programa terminou.'] });
@@ -261,6 +269,17 @@ export class Execution {
 
   private *runList(list: Statement[]): Run {
     for (const s of list) yield* this.runStatement(s);
+  }
+
+  /** Corpo de uma repetição. Devolve true se um Pare mandou sair. */
+  private *runBody(list: Statement[]): Generator<Yielded, boolean, Value | undefined> {
+    try {
+      yield* this.runList(list);
+      return false;
+    } catch (e) {
+      if (e instanceof BreakSignal) return true;
+      throw e;
+    }
   }
 
   private *runStatement(s: Statement): Run {
@@ -309,11 +328,36 @@ export class Execution {
           const ok = this.condition(s.cond, s.id);
           yield step({ nodeKey: s.id, kind: 'while', lines: this.explainCond(s.cond, ok, 'repete os blocos de dentro', 'sai da repetição'), branch: ok });
           if (!ok) break;
-          yield* this.runList(s.body);
+          if (yield* this.runBody(s.body)) break;
         }
         this.loops.pop();
         break;
       }
+      case 'dowhile': {
+        this.loops.push(s);
+        for (;;) {
+          if (yield* this.runBody(s.body)) break;
+          const ok = this.condition(s.cond, s.id);
+          yield step({ nodeKey: s.id, kind: 'dowhile', lines: this.explainCond(s.cond, ok, 'volta e repete', 'sai da repetição'), branch: ok });
+          if (!ok) break;
+        }
+        this.loops.pop();
+        break;
+      }
+      case 'switch': {
+        const v = this.variable(s.varId, s.id);
+        const val = this.get(v.id, s.id);
+        const index = s.cases.findIndex((c) => c.values.some((x) => this.evaluate(x, s.id).v === val.v));
+        const chosen = index === -1 ? 'caso contrário' : `caso ${s.cases[index]!.values.map((x) => literalValue(this.evaluate(x, s.id))).join(', ')}`;
+        yield step({ nodeKey: s.id, kind: 'switch', lines: [`escolha (${v.name})`, `${v.name} vale ${literalValue(val)}`, `segue pelo ${chosen}`], caseIndex: index });
+        yield* this.runList(index === -1 ? s.default : s.cases[index]!.body);
+        break;
+      }
+      case 'break':
+        yield step({ nodeKey: s.id, kind: 'break', lines: ['pare', 'Sai da repetição agora.'] });
+        throw new BreakSignal();
+      case 'comment':
+        break;
       case 'for': {
         const v = this.variable(s.varId, s.id);
         const from = this.evaluate(s.from, s.id);
@@ -327,7 +371,7 @@ export class Execution {
           const ok = this.condition(test, s.id);
           yield step({ nodeKey: s.id, kind: 'for-check', lines: this.explainCond(test, ok, 'repete os blocos de dentro', 'sai da repetição'), branch: ok });
           if (!ok) break;
-          yield* this.runList(s.body);
+          if (yield* this.runBody(s.body)) break;
           const cur = this.get(v.id, s.id);
           const sign = s.step > 0 ? '+' : '-';
           const amount = Math.abs(s.step);

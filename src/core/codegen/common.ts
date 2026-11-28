@@ -98,7 +98,13 @@ export function usesIntOp(program: Program, vars: VarLookup, ops: readonly Binar
 export function exprsOf(s: Statement): Expr[] {
   switch (s.kind) {
     case 'read':
+    case 'break':
+    case 'comment':
       return [];
+    case 'switch':
+      return [{ kind: 'var', varId: s.varId }, ...s.cases.flatMap((c) => c.values)];
+    case 'dowhile':
+      return [s.cond];
     case 'write':
       return s.parts;
     case 'assign':

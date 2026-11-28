@@ -2,7 +2,7 @@
  * Informações dos tipos de bloco e o "rascunho" usado enquanto o aluno edita
  * um bloco (campos podem estar vazios até ele terminar).
  */
-import type { DataType, Expr, Statement, StatementKind, Variable } from '../core/ast';
+import type { DataType, Expr, Statement, StatementKind, SwitchCase, Variable } from '../core/ast';
 import type { ShapeKind } from '../flow/layout';
 
 export interface BlockInfo {
@@ -18,9 +18,13 @@ export const BLOCK_INFO: Record<StatementKind, BlockInfo> = {
   if: { name: 'Se / Senão', description: 'Escolhe entre dois caminhos', shape: 'decision' },
   while: { name: 'Enquanto', description: 'Repete enquanto a condição for verdadeira', shape: 'loop' },
   for: { name: 'Para', description: 'Repete um número certo de vezes', shape: 'loop' },
+  dowhile: { name: 'Faça-enquanto', description: 'Faz uma vez e repete enquanto for verdadeiro', shape: 'loop' },
+  switch: { name: 'Escolha', description: 'Um caminho para cada valor (menu de opções)', shape: 'decision' },
+  break: { name: 'Pare', description: 'Sai da repetição na hora', shape: 'stop' },
+  comment: { name: 'Comentário', description: 'Uma anotação que não executa', shape: 'note' },
 };
 
-export const BLOCK_ORDER: readonly StatementKind[] = ['read', 'write', 'assign', 'if', 'while', 'for'];
+export const BLOCK_ORDER: readonly StatementKind[] = ['read', 'write', 'assign', 'if', 'switch', 'while', 'for', 'dowhile', 'break', 'comment'];
 
 export interface TypeInfo {
   label: string;
@@ -48,6 +52,10 @@ export interface Draft {
   from: Expr | null;
   to: Expr | null;
   step: number;
+  /** Escolha: os casos (os blocos de dentro vêm junto, para não se perderem ao editar). */
+  cases: SwitchCase[];
+  /** Comentário. */
+  text: string;
 }
 
 export function emptyDraft(kind: StatementKind, variables: readonly Variable[]): Draft {
@@ -62,6 +70,8 @@ export function emptyDraft(kind: StatementKind, variables: readonly Variable[]):
     from: { kind: 'int', value: 1 },
     to: { kind: 'int', value: 10 },
     step: 1,
+    cases: kind === 'switch' ? [{ values: [], body: [] }] : [],
+    text: '',
   };
 }
 
@@ -79,6 +89,14 @@ export function draftFromStatement(stmt: Statement): Draft {
       return { ...d, cond: stmt.cond };
     case 'for':
       return { ...d, varId: stmt.varId, from: stmt.from, to: stmt.to, step: stmt.step };
+    case 'dowhile':
+      return { ...d, cond: stmt.cond };
+    case 'switch':
+      return { ...d, varId: stmt.varId, cases: stmt.cases };
+    case 'comment':
+      return { ...d, text: stmt.text };
+    case 'break':
+      return d;
   }
 }
 
@@ -122,5 +140,18 @@ export function draftToStatement(d: Draft, id: string, base?: Statement): DraftR
         ok: true,
         stmt: { kind: 'for', id, varId: d.varId, from: d.from, to: d.to, step: d.step, body: base?.kind === 'for' ? base.body : [] },
       };
+    case 'dowhile':
+      if (!d.cond) return missing('Monte a condição do Faça-enquanto.');
+      return { ok: true, stmt: { kind: 'dowhile', id, cond: d.cond, body: base?.kind === 'dowhile' ? base.body : [] } };
+    case 'switch':
+      if (!d.varId) return missing('Escolha a variável (inteiro ou caracter) que decide o caminho.');
+      if (d.cases.length === 0) return missing('Adicione pelo menos um caso.');
+      if (d.cases.some((c) => c.values.length === 0)) return missing('Todo caso precisa de pelo menos um valor.');
+      return { ok: true, stmt: { kind: 'switch', id, varId: d.varId, cases: d.cases, default: base?.kind === 'switch' ? base.default : [] } };
+    case 'break':
+      return { ok: true, stmt: { kind: 'break', id } };
+    case 'comment':
+      if (d.text.trim() === '') return missing('Escreva o comentário.');
+      return { ok: true, stmt: { kind: 'comment', id, text: d.text.trim() } };
   }
 }

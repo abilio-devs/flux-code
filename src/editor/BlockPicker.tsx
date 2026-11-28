@@ -3,7 +3,7 @@ import { Shape } from '../flow/Shape';
 import { BLOCK_INFO, BLOCK_ORDER } from './blocks';
 import { Sheet } from './Sheet';
 
-/** Painel "Inserir bloco": os 6 tipos de bloco em cartões grandes. */
+/** Painel "Inserir bloco": todos os tipos de bloco em cartões. */
 export function BlockPicker({ onPick, onClose }: { onPick(kind: StatementKind): void; onClose(): void }) {
   return (
     <Sheet label="Inserir bloco" onClose={onClose}>

@@ -44,7 +44,7 @@
 
 Funcionalidades do MVP:
 1. **Editor de fluxograma estruturado** (de cima para baixo), inserindo blocos por toque no "+" entre dois blocos. As setas são automáticas. É impossível montar um fluxograma inválido.
-2. **Blocos:** Início/Fim, Declarar variável, Leia, Escreva, Atribuição, Se/Senão, Enquanto, Para. (`faca-enquanto` e `escolha-caso`: ver "Perguntas em aberto".)
+2. **Blocos:** Início/Fim, Declarar variável, Leia, Escreva, Atribuição, Se/Senão, Enquanto, Para, **Faça-enquanto, Escolha-caso, Pare, Comentário, Chamar função e Retorne** (os novos entram nas Fases 7 a 11 do ROADMAP).
 3. **Montagem de expressões por fichas** (variáveis, operadores, números) num teclado próprio do app. Teclado do sistema só para nomes de variáveis e textos.
 4. **Execução:** passo a passo com o bloco atual destacado, controle de velocidade, executar tudo, parar.
 5. **Teste de mesa automático:** tabela de variáveis atualizada a cada passo.
@@ -53,7 +53,7 @@ Funcionalidades do MVP:
 8. **Código gerado:** Portugol (estilo Portugol Studio), **Python** e **C++**, com destaque bloco ↔ linha.
 9. **Salvar no celular**, compartilhar por **link/QR Code**, **funciona offline**.
 
-Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: ver "Perguntas em aberto".)
+Conteúdo coberto: **sequência, decisão, repetição, vetores e matrizes, funções** (com parâmetros e retorno), **constantes** e as **funções prontas** mais usadas (matemática, sorteio, texto, conversões). Decisão de 2026-11-27: "é o mínimo de uma linguagem de programação".
 
 ---
 
@@ -63,6 +63,9 @@ Conteúdo coberto: **sequência, decisão, repetição**. (Vetores e funções: 
 |---|---|---|
 | 2026-11-27 | MVP é a **ferramenta livre** (sem exercícios nem correção automática) | Validar o núcleo (montar e executar) primeiro |
 | 2026-11-27 | **Fluxograma estruturado** com inserção por "+" (sem tela livre com arrastar e conectar setas) | Tela livre no celular é frustrante; o modelo estruturado garante programas válidos |
+| 2026-11-27 | **Linguagem completa no MVP:** vetores, matrizes, funções (parâmetros, retorno, recursão), faça-enquanto, escolha-caso, `pare`, constantes, comentários e funções prontas (Matemática, Util, Texto, Tipos do Portugol Studio) | Pedido do professor: é o mínimo de uma linguagem de programação |
+| 2026-11-27 | **Área de trabalho maleável, sem perder o fluxograma estruturado:** (1) blocos se arrastam com o dedo e **encaixam como ímã** só nos pontos válidos (o desenho continua automático e o programa nunca fica inválido); (2) uma **área de trabalho infinita** (arrastar e zoom) onde o programa principal e cada função são **cartões** que se arrastam e **grudam numa grade**. Os botões (⇄ Mover, ↑ ↓) continuam existindo | Pedido do professor. O encaixe mantém a garantia de programa válido da decisão acima; os botões cumprem a regra de UX de nunca depender só de arrastar (§7) |
+| 2026-11-27 | **Formato do programa vai para a versão 2** (funções, vetores, posições dos cartões), **com migração**: links, QR Codes e backups da versão 1 continuam abrindo | Já existem programas salvos e links compartilhados |
 | 2026-11-27 | **Expressões montadas por fichas**, com o mínimo de digitação | Dificuldade de digitação do público |
 | 2026-11-27 | **A árvore de blocos é a fonte da verdade.** Fluxograma, Portugol, Python e C++ são visões geradas | Evita conversões em cadeia (fluxograma → texto → linguagem) e erros acumulados |
 | 2026-11-27 | **Pseudocódigo no estilo Portugol Studio / Portugol Webstudio** (não VisuAlg) | Usa `=` para atribuir e `==` para comparar, igual a C++ e Python; tem chaves `{}` como C++; existe versão web para quando forem ao PC |
@@ -259,6 +262,11 @@ programa {
 | Real recebendo inteiro | Em Python `r = 7` continua inteiro e mostra `7` | ✅ Gerador Python escreve `r = 7.0` ou `float(a)` |
 | Ler texto com espaço | `cin >> nome` lê só "Ana" de "Ana Maria" | ✅ C++ usa `getline(cin >> ws, nome)` |
 | Ler logico | Não existe leitura direta de verdadeiro/falso | ✅ Python: `input() == "verdadeiro"`; C++ lê numa string e compara |
+| Escolha-caso (Fase 7) | Python não tem `switch` (o `match` só existe a partir do 3.10) | ✅ Padrão do Python (decisão do professor): cada caso termina sozinho. Python `if/elif/else`; Portugol `caso ...: ... pare`; C++ `switch` com `break`. Pare direto num caso é recusado (no C++ sairia só do switch) |
+| Vetor (Fase 8) | Portugol e C++ têm tamanho fixo; lista do Python cresce | Python `v = [0] * 10`; índice fora do limite é **erro do aluno** no interpretador ("posição 10 não existe, o vetor vai de 0 a 9"), igual em todas |
+| Vetor como parâmetro (Fase 10) | Em Portugol/C++ o vetor é passado por referência | Python já passa a lista por referência; C++ `int v[]`. Mostrar no teste de mesa que a função mudou o vetor de fora |
+| Função antes do uso (Fase 10) | C++ exige a função declarada antes do `main` | Gerador C++ escreve os protótipos no começo; Python define as funções antes do código principal |
+| Funções prontas (Fase 11) | `mat.potencia`, `u.sorteia`, `tx.numero_caracteres`... | Tabela de tradução: Python `math`/`random`/`len`, C++ `<cmath>`/`rand()`/`.length()`. `sorteia` não é testável na equivalência (sorteio): testar com semente fixa ou deixar de fora |
 | Menos de menos | `--a` é outro operador em C++ | ✅ Vira `-(-a)` |
 
 **Garantia de qualidade:** `npm run test:equiv` gera Python/C++ dos programas de `tests/programs.ts`, **roda com Python e g++ reais** e compara a saída com o interpretador do app (Python: igual letra por letra; C++: números com 6 algarismos). Linguagem que não estiver instalada é pulada. **Todo caso novo de armadilha ganha um programa em `tests/programs.ts`.**
@@ -283,7 +291,7 @@ programa {
 - **MicroPython no ESP-32**: ponte do Python para o hardware.
 - **Java** como linguagem gerada.
 - **Estilo VisuAlg** como opção de visualização do pseudocódigo.
-- Vetores e funções (se não entrarem no MVP).
+- ~~Vetores e funções (se não entrarem no MVP).~~ Entraram no MVP em 2026-11-27.
 - Publicar na Play Store via Capacitor.
 
 ---
@@ -291,8 +299,8 @@ programa {
 ## 9. Perguntas em aberto
 
 - [x] **Nome do app:** Flux Code.
-- [ ] **Vetores e funções** entram no MVP ou ficam para depois?
-- [ ] **`faca-enquanto` e `escolha-caso`** entram no MVP?
+- [x] **Vetores e funções** entram no MVP (com matrizes, constantes, comentários e funções prontas).
+- [x] **`faca-enquanto` e `escolha-caso`** entram no MVP (com `pare`).
 - [ ] Os celulares dos alunos: maioria Android? Têm internet na sala?
 - [ ] **Validar no Portugol Webstudio:** divisão inteira, formato de saída de `real`, comportamento do `escreva` com vários argumentos, **concatenação** (`cadeia + numero`, `caracter + caracter`) e se atribuir `real` em `inteiro` dá erro. As regras atuais estão em `src/core/typecheck.ts`. Também: o que acontece ao **usar variável sem valor**, ao **passar do limite do inteiro** e ao **dividir real por zero** (o app trata os três como erro; ver `src/core/interpreter.ts`).
 - [x] Onde hospedar o PWA: **GitHub Pages**. **Os links e QR Codes só funcionam entre celulares depois de publicado.**
@@ -354,3 +362,4 @@ programa {
 | 2026-11-27 | **Fase 6 (preparação):** nome Flux Code (manifesto, título, telas), build com caminhos relativos (testado em `/flux-code/`, inclusive **offline** com o servidor desligado), publicação automática no GitHub Pages (`.github/workflows/publicar.yml`, roda tipos, testes e equivalência antes) e roteiro da aula-piloto (`docs/roteiro-piloto.md`). Falta: criar o repositório no GitHub, enviar e ativar o Pages. |
 | 2026-11-27 | **App publicado** em https://abilio-devs.github.io/flux-code/ (GitHub Pages). Primeiro push; Pages ativado pelo professor; a primeira execução rodou tipos, testes e equivalência no Linux com sucesso. Conferido no ar: https, 7 exemplos, service worker ativo. |
 | 2026-11-27 | **Pendências técnicas das Fases 2 a 5:** mover bloco para qualquer "+" (dentro/fora de Se e laços), execução guardada no App (trocar de aba não zera), rótulo Sim/Não do caminho seguido destacado, linha executando em verde na aba Código, cerimônia do C++ recolhida, aviso de acento no `char`, backup em arquivo .json (salvar/restaurar) e armazenamento persistente no app instalado. Testado no navegador em 375px. 142 testes de unidade + 60 de equivalência. |
+| 2026-11-27 | **Fase 7 concluída:** Faça-enquanto, Escolha (padrão do Python), Pare, Constantes e Comentário, no fluxograma, no interpretador, nos três geradores, no link/backup e na validação. Novo exemplo "Calculadora com menu". 156 testes de unidade + 78 de equivalência. |

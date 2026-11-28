@@ -63,3 +63,43 @@ describe('validateProgram', () => {
     expect(issues[0]?.message).toContain('vazio');
   });
 });
+
+describe('Fase 7: Pare, Escolha e constantes', () => {
+  const brk = (id: string): Statement => ({ kind: 'break', id });
+
+  it('Pare fora de repetição é recusado; dentro de Enquanto vale', () => {
+    expect(validateProgram(program([], [brk('p')]))).toEqual([{ blockId: 'p', message: expect.stringContaining('só funciona dentro de uma repetição') }]);
+    const ok = program([], [{ kind: 'while', id: 'w', cond: { kind: 'bool', value: true }, body: [brk('p')] }]);
+    expect(validateProgram(ok)).toEqual([]);
+  });
+
+  it('Pare direto num caso do Escolha é recusado (cada caso já termina sozinho)', () => {
+    const p = program([{ id: 'x', name: 'x', type: 'inteiro' }], [
+      { kind: 'while', id: 'w', cond: { kind: 'bool', value: true }, body: [
+        { kind: 'switch', id: 's', varId: 'x', cases: [{ values: [{ kind: 'int', value: 1 }], body: [brk('p')] }], default: [] },
+      ] },
+    ]);
+    expect(validateProgram(p)).toEqual([{ blockId: 'p', message: expect.stringContaining('já termina sozinho') }]);
+  });
+
+  it('Escolha: valor repetido e tipo errado', () => {
+    const p = program([{ id: 'x', name: 'x', type: 'inteiro' }], [
+      { kind: 'switch', id: 's', varId: 'x', cases: [{ values: [{ kind: 'int', value: 1 }] , body: [] }, { values: [{ kind: 'int', value: 1 }, { kind: 'char', value: 'a' }], body: [] }], default: [] },
+    ]);
+    const msgs = validateProgram(p).map((i) => i.message);
+    expect(msgs).toEqual([expect.stringContaining('mais de um caso'), expect.stringContaining('números inteiros')]);
+  });
+
+  it('constante não pode receber valor nem usar variáveis', () => {
+    const vars: Variable[] = [
+      { id: 'k', name: 'K', type: 'inteiro', constValue: { kind: 'int', value: 3 } },
+      { id: 'y', name: 'y', type: 'inteiro' },
+      { id: 'z', name: 'Z', type: 'inteiro', constValue: { kind: 'var', varId: 'y' } },
+    ];
+    const issues = validateProgram(program(vars, [{ kind: 'assign', id: 'a', varId: 'k', value: { kind: 'int', value: 1 } }]));
+    expect(issues).toEqual([
+      { varId: 'z', message: expect.stringContaining('não pode usar variáveis') },
+      { blockId: 'a', message: expect.stringContaining('é uma constante') },
+    ]);
+  });
+});

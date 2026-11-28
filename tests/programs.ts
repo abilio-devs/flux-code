@@ -32,6 +32,17 @@ const atrib = (varId: string, value: Expr): Statement => ({ kind: 'assign', id: 
 const se = (cond: Expr, then: Statement[], senao: Statement[] = []): Statement => ({ kind: 'if', id: id(), cond, then, else: senao });
 const enquanto = (cond: Expr, body: Statement[]): Statement => ({ kind: 'while', id: id(), cond, body });
 const para = (varId: string, from: Expr, to: Expr, step: number, body: Statement[]): Statement => ({ kind: 'for', id: id(), varId, from, to, step, body });
+const faca = (body: Statement[], cond: Expr): Statement => ({ kind: 'dowhile', id: id(), body, cond });
+const escolha = (varId: string, cases: [Expr[], Statement[]][], otherwise: Statement[] = []): Statement => ({
+  kind: 'switch',
+  id: id(),
+  varId,
+  cases: cases.map(([values, body]) => ({ values, body })),
+  default: otherwise,
+});
+const pare = (): Statement => ({ kind: 'break', id: id() });
+const comentario = (text: string): Statement => ({ kind: 'comment', id: id(), text });
+const constante = (name: string, type: DataType, value: Expr): Variable => ({ id: name, name, type, constValue: value });
 const variavel = (name: string, type: DataType): Variable => ({ id: name, name, type });
 const prog = (name: string, variables: Variable[], body: Statement[]): Program => ({ version: 1, name, variables, body });
 
@@ -152,6 +163,63 @@ export const CASES: Case[] = [
     ]),
     inputs: ['6'],
   },
-  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
+  {
+    name: 'menu com escolha dentro de faça-enquanto',
+    program: prog('Menu', [variavel('op', 'inteiro'), variavel('total', 'inteiro')], [
+      comentario('Menu que repete até escolher 0'),
+      atrib('total', int(0)),
+      faca(
+        [
+          leia('op', 'Opção (1 soma, 2 dobra, 0 sai): '),
+          escolha(
+            'op',
+            [
+              [[int(1)], [atrib('total', op('+', v('total'), int(1)))]],
+              [[int(2), int(3)], [atrib('total', op('*', v('total'), int(2)))]],
+              [[int(0)], [escreva(txt('Saindo...'))]],
+            ],
+            [escreva(txt('Opção inválida'))],
+          ),
+          escreva(txt('Total: '), v('total')),
+        ],
+        op('!=', v('op'), int(0)),
+      ),
+    ]),
+    inputs: ['1', '1', '2', '9', '3', '0'],
+  },
+  {
+    name: 'escolha com caracter e caso contrário',
+    program: prog('Resposta', [variavel('r', 'caracter')], [
+      leia('r', 'Continuar (S/N)? '),
+      escolha('r', [[[chr('S'), chr('s')], [escreva(txt('Continuando'))]], [[chr('N'), chr('n')], [escreva(txt('Parando'))]]], [escreva(txt('Não entendi'))]),
+    ]),
+    inputs: ['n'],
+  },
+  {
+    name: 'pare dentro do Para e do Enquanto',
+    program: prog('Pare', [variavel('i', 'inteiro'), variavel('x', 'inteiro')], [
+      para('i', int(1), int(10), 1, [se(op('==', v('i'), int(4)), [pare()]), escrevaJunto(v('i'), txt(' '))]),
+      escreva(txt('| i = '), v('i')),
+      atrib('x', int(0)),
+      enquanto(bool(true), [atrib('x', op('+', v('x'), int(3))), se(op('>', v('x'), int(10)), [pare()])]),
+      escreva(txt('x = '), v('x')),
+    ]),
+    inputs: [],
+  },
+  {
+    name: 'faça-enquanto que roda uma vez mesmo com a condição falsa',
+    program: prog('Uma vez', [variavel('n', 'inteiro')], [atrib('n', int(100)), faca([escreva(txt('rodou com n = '), v('n')), atrib('n', op('+', v('n'), int(1)))], op('<', v('n'), int(5)))]),
+    inputs: [],
+  },
+  {
+    name: 'constantes',
+    program: prog('Círculo', [constante('PI', 'real', real(3.14)), constante('VOLTAS', 'inteiro', int(3)), variavel('raio', 'real'), variavel('area', 'real')], [
+      leia('raio', 'Raio: '),
+      atrib('area', op('*', op('*', v('PI'), v('raio')), v('raio'))),
+      escreva(txt('Área: '), v('area')),
+      escreva(txt('Voltas: '), v('VOLTAS')),
+    ]),
+    inputs: ['2'],
+  },  // Os exemplos da tela Meus programas também precisam dar a mesma saída.
   ...EXAMPLES.map((e) => ({ name: `exemplo: ${e.program.name}`, program: e.program, inputs: e.sampleInputs })),
 ];

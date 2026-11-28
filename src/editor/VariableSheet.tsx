@@ -1,5 +1,8 @@
-import { useId, useState } from 'react';
-import { DATA_TYPES, type DataType, type Variable } from '../core/ast';
+import { useId, useMemo, useState } from 'react';
+import { DATA_TYPES, type DataType, type Expr, type Variable } from '../core/ast';
+import { formatExpr } from '../core/format';
+import { varLookup } from '../core/typecheck';
+import { ExpressionKeyboard } from './ExpressionKeyboard';
 import { checkVariableName } from '../core/names';
 import { TYPE_INFO } from './blocks';
 import { PanelHeader, Sheet } from './Sheet';
@@ -11,7 +14,8 @@ interface Props {
   /** Em quantos blocos a variável é usada (para impedir apagar). */
   usage: number;
   presetType?: DataType;
-  onSave(name: string, type: DataType): void;
+  /** `constValue` só vem quando é uma constante. */
+  onSave(name: string, type: DataType, constValue?: Expr): void;
   onDelete?(): void;
   onClose(): void;
 }
@@ -21,18 +25,24 @@ export function VariableSheet({ variables, editing, usage, presetType, onSave, o
   const [name, setName] = useState(editing?.name ?? '');
   const [type, setType] = useState<DataType>(editing?.type ?? presetType ?? 'inteiro');
   const [touched, setTouched] = useState(editing !== null);
+  const [isConst, setIsConst] = useState(editing?.constValue !== undefined);
+  const [constValue, setConstValue] = useState<Expr | null>(editing?.constValue ?? null);
+  const [editingValue, setEditingValue] = useState(false);
   const nameId = useId();
   const issue = checkVariableName(name, variables, editing?.id);
   const showIssue = issue && (touched || name !== '');
+  const missingValue = isConst && !constValue;
+  const vars = useMemo(() => varLookup(variables), [variables]);
 
   const save = () => {
     setTouched(true);
-    if (!issue) onSave(name, type);
+    if (issue || missingValue) return;
+    onSave(name, type, isConst && constValue ? constValue : undefined);
   };
 
   return (
     <Sheet label={editing ? `Editar variável ${editing.name}` : 'Nova variável'} onClose={onClose}>
-      <PanelHeader title={editing ? 'Editar variável' : 'Nova variável'} onClose={onClose} onDone={save} doneDisabled={issue !== null} />
+      <PanelHeader title={editing ? 'Editar variável' : 'Nova variável'} onClose={onClose} onDone={save} doneDisabled={issue !== null || missingValue} />
       <div className="panel__body">
         <div className="field">
           <label className="field__label" htmlFor={nameId}>
@@ -91,6 +101,24 @@ export function VariableSheet({ variables, editing, usage, presetType, onSave, o
           </div>
         </fieldset>
 
+        <div className="field">
+          <button type="button" role="switch" aria-checked={isConst} className="switch-row" onClick={() => setIsConst((c) => !c)}>
+            <span className="switch-row__text">
+              Constante
+              <small>Um valor fixo que o programa não muda (ex.: PI = 3.14, MEDIA_MINIMA = 7).</small>
+            </span>
+            <span className="switch" aria-hidden="true" />
+          </button>
+          {isConst && (
+            <>
+              <span className="field__label">Valor</span>
+              <button type="button" className={`expr-field${constValue ? '' : ' is-empty'}`} onClick={() => setEditingValue(true)}>
+                {constValue ? <code>{formatExpr(constValue, vars)}</code> : <span>Toque para escolher o valor</span>}
+              </button>
+            </>
+          )}
+        </div>
+
         {editing && onDelete && (
           <div className="field">
             {usage > 0 ? (
@@ -105,6 +133,20 @@ export function VariableSheet({ variables, editing, usage, presetType, onSave, o
           </div>
         )}
       </div>
+      {editingValue && (
+        <ExpressionKeyboard
+          title={`Valor da constante ${name || ''}`.trim()}
+          prefix={name ? `${name} =` : undefined}
+          variables={[]}
+          initial={constValue}
+          expect={{ mode: 'assign', type, name: name || 'a constante' }}
+          onDone={(e) => {
+            setConstValue(e);
+            setEditingValue(false);
+          }}
+          onCancel={() => setEditingValue(false)}
+        />
+      )}
     </Sheet>
   );
 }

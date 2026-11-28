@@ -1,5 +1,5 @@
 import { useMemo, useState, type Dispatch } from 'react';
-import { newId, type DataType, type Program, type StatementKind } from '../core/ast';
+import { newId, type DataType, type Expr, type Program, type StatementKind, type Variable } from '../core/ast';
 import {
   addVariable,
   deleteStatement,
@@ -67,8 +67,8 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
 
-  const createVariable = (name: string, type: DataType): string => {
-    const v = { id: newId(), name, type };
+  const createVariable = (name: string, type: DataType, constValue?: Expr): string => {
+    const v: Variable = constValue ? { id: newId(), name, type, constValue } : { id: newId(), name, type };
     apply((p) => addVariable(p, v));
     return v.id;
   };
@@ -128,11 +128,11 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
               key={v.id}
               type="button"
               className={`chip chip--var${badVars.has(v.id) ? ' has-error' : ''}`}
-              aria-label={`Variável ${v.name}, tipo ${v.type}. Toque para editar.`}
+              aria-label={`${v.constValue ? 'Constante' : 'Variável'} ${v.name}, tipo ${v.type}. Toque para editar.`}
               onClick={() => setPanel({ kind: 'variable', varId: v.id })}
             >
               <code>{v.name}</code>
-              <span className="chip__type">{v.type}</span>
+              <span className="chip__type">{v.constValue ? `const ${v.type}` : v.type}</span>
             </button>
           ))}
           <button type="button" className="chip chip--new" onClick={() => setPanel({ kind: 'variable', varId: null })}>
@@ -253,9 +253,9 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           variables={program.variables}
           editing={editingVar}
           usage={editingVar ? variableUsage(program, editingVar.id) : 0}
-          onSave={(name, type) => {
-            if (editingVar) apply((p) => updateVariable(p, editingVar.id, { name, type }));
-            else createVariable(name, type);
+          onSave={(name, type, constValue) => {
+            if (editingVar) apply((p) => updateVariable(p, editingVar.id, { name, type, constValue }));
+            else createVariable(name, type, constValue);
             close();
           }}
           onDelete={() => {

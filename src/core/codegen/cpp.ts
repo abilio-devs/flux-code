@@ -139,6 +139,37 @@ export function generateCpp(program: Program): GeneratedCode {
         out.line('}', s.id);
         break;
       }
+      case 'dowhile':
+        out.line('do {', s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line(`} while (${cx.expr(s.cond)});`, s.id);
+        break;
+      case 'switch':
+        out.line(`switch (${name(s.varId)}) {`, s.id);
+        out.indented(() => {
+          for (const c of s.cases) {
+            for (const v of c.values) out.line(`case ${cx.expr(v)}:`, s.id);
+            out.indented(() => {
+              c.body.forEach(statement);
+              out.line('break;', s.id);
+            });
+          }
+          if (s.default.length > 0) {
+            out.line('default:', s.id);
+            out.indented(() => {
+              s.default.forEach(statement);
+              out.line('break;', s.id);
+            });
+          }
+        });
+        out.line('}', s.id);
+        break;
+      case 'break':
+        out.line('break;', s.id);
+        break;
+      case 'comment':
+        out.line(`// ${s.text}`, s.id);
+        break;
     }
   };
 
@@ -148,7 +179,9 @@ export function generateCpp(program: Program): GeneratedCode {
   out.line('');
   out.line('int main() {', null, true);
   out.indented(() => {
-    for (const v of program.variables) out.line(`${CPP_TYPE[v.type]} ${v.name};`);
+    for (const v of program.variables) {
+      out.line(v.constValue ? `const ${CPP_TYPE[v.type]} ${v.name} = ${cx.expr(v.constValue)};` : `${CPP_TYPE[v.type]} ${v.name};`);
+    }
     if (program.variables.length > 0) out.line('');
     program.body.forEach(statement);
     if (program.body.length > 0) out.line('');

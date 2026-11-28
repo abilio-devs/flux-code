@@ -26,5 +26,15 @@ function shapeElement(shape: ShapeKind, w: number, h: number) {
       const k = Math.min(18, w * 0.12);
       return <polygon points={`${k},1 ${w - k},1 ${w - 1},${h / 2} ${w - k},${h - 1} ${k},${h - 1} 1,${h / 2}`} />;
     }
+    case 'stop': {
+      // Octógono, como uma placa de "pare".
+      const k = Math.min(12, h * 0.3);
+      return <polygon points={`${k},1 ${w - k},1 ${w - 1},${k} ${w - 1},${h - k} ${w - k},${h - 1} ${k},${h - 1} 1,${h - k} 1,${k}`} />;
+    }
+    case 'note': {
+      // Folha com o canto dobrado.
+      const k = 10;
+      return <path d={`M1,1 H${w - k} L${w - 1},${k} V${h - 1} H1 Z M${w - k},1 V${k} H${w - 1}`} />;
+    }
   }
 }

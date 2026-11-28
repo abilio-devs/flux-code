@@ -57,6 +57,34 @@ export function generatePortugol(program: Program): GeneratedCode {
         out.line('}', s.id);
         break;
       }
+      case 'dowhile':
+        out.line('faca {', s.id);
+        out.indented(() => s.body.forEach(statement));
+        out.line(`} enquanto (${fx(s.cond)})`, s.id);
+        break;
+      case 'switch':
+        out.line(`escolha (${name(s.varId)}) {`, s.id);
+        out.indented(() => {
+          for (const c of s.cases) {
+            for (const v of c.values) out.line(`caso ${fx(v)}:`, s.id);
+            out.indented(() => {
+              c.body.forEach(statement);
+              out.line('pare', s.id);
+            });
+          }
+          if (s.default.length > 0) {
+            out.line('caso contrario:', s.id);
+            out.indented(() => s.default.forEach(statement));
+          }
+        });
+        out.line('}', s.id);
+        break;
+      case 'break':
+        out.line('pare', s.id);
+        break;
+      case 'comment':
+        out.line(`// ${s.text}`, s.id);
+        break;
     }
   };
 
@@ -64,7 +92,7 @@ export function generatePortugol(program: Program): GeneratedCode {
   out.indented(() => {
     out.line('funcao inicio() {', null, true);
     out.indented(() => {
-      for (const v of program.variables) out.line(`${v.type} ${v.name}`);
+      for (const v of program.variables) out.line(v.constValue ? `const ${v.type} ${v.name} = ${fx(v.constValue)}` : `${v.type} ${v.name}`);
       if (program.variables.length > 0 && program.body.length > 0) out.line('');
       program.body.forEach(statement);
     });

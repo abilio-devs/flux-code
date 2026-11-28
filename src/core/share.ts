@@ -65,9 +65,18 @@ export function packProgram(p: Program): Packed {
         return ['e', ex(s.cond), s.body.map(st)];
       case 'for':
         return ['p', vi(s.varId), ex(s.from), ex(s.to), s.step, s.body.map(st)];
+      case 'dowhile':
+        return ['d', ex(s.cond), s.body.map(st)];
+      case 'switch':
+        return ['s', vi(s.varId), s.cases.map((c) => [c.values.map(ex), c.body.map(st)]), s.default.map(st)];
+      case 'break':
+        return ['b'];
+      case 'comment':
+        return ['c', s.text];
     }
   };
-  return [1, p.name, p.variables.map((v) => [v.name, TYPE_CODE[v.type]]), p.body.map(st)];
+  const packVar = (v: Program['variables'][number]): Packed => (v.constValue ? [v.name, TYPE_CODE[v.type], ex(v.constValue)] : [v.name, TYPE_CODE[v.type]]);
+  return [1, p.name, p.variables.map(packVar), p.body.map(st)];
 }
 
 // ---------------------------------------------------------------------------
@@ -89,7 +98,7 @@ export function unpackProgram(data: unknown): Program | null {
     const name = str(rawName, LIMITS.name).trim() || 'Programa recebido';
     if (!isArr(rawVars) || rawVars.length > LIMITS.vars) bad();
     const variables: Variable[] = (rawVars as unknown[]).map((rv) => {
-      if (!isArr(rv) || rv.length !== 2) bad();
+      if (!isArr(rv) || (rv.length !== 2 && rv.length !== 3)) bad();
       const [n, t] = rv as unknown[];
       return { id: newId(), name: str(n, 30), type: CODE_TYPE.get(str(t, 1)) ?? bad() };
     });
@@ -156,6 +165,21 @@ export function unpackProgram(data: unknown): Program | null {
           return { kind: 'if', id, cond: ex(a, depth + 1), then: list(b, depth + 1), else: list(c, depth + 1) };
         case 'e':
           return { kind: 'while', id, cond: ex(a, depth + 1), body: list(b, depth + 1) };
+        case 'd':
+          return { kind: 'dowhile', id, cond: ex(a, depth + 1), body: list(b, depth + 1) };
+        case 's': {
+          if (!isArr(b) || (b as unknown[]).length > 100) bad();
+          const cases = (b as unknown[]).map((rc) => {
+            if (!isArr(rc) || rc.length !== 2 || !isArr(rc[0])) bad();
+            const [vals, body] = rc as unknown[];
+            return { values: (vals as unknown[]).map((x) => ex(x, depth + 1)), body: list(body, depth + 1) };
+          });
+          return { kind: 'switch', id, varId: varId(a), cases, default: list(c, depth + 1) };
+        }
+        case 'b':
+          return { kind: 'break', id };
+        case 'c':
+          return { kind: 'comment', id, text: str(a) };
         case 'p': {
           const step = finite(d);
           if (!Number.isInteger(step) || step === 0 || Math.abs(step) > 1_000_000) bad();
@@ -165,6 +189,9 @@ export function unpackProgram(data: unknown): Program | null {
           return bad();
       }
     };
+    (rawVars as unknown[][]).forEach((rv, i) => {
+      if (rv.length === 3) variables[i]!.constValue = ex(rv[2], 1);
+    });
     return { version: 1, name, variables, body: list(rawBody, 0) };
   } catch (e) {
     if (e instanceof Bad || e instanceof RangeError) return null;

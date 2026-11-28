@@ -20,6 +20,8 @@ export interface Variable {
   id: string;
   name: string;
   type: DataType;
+  /** Constante: valor fixo (sem variáveis), que não pode ser mudado pelo programa. */
+  constValue?: Expr;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +111,47 @@ export interface ForStmt {
   body: Statement[];
 }
 
-export type Statement = ReadStmt | WriteStmt | AssignStmt | IfStmt | WhileStmt | ForStmt;
+/** `faca { ... } enquanto (cond)`: repete pelo menos uma vez. */
+export interface DoWhileStmt {
+  kind: 'dowhile';
+  id: string;
+  body: Statement[];
+  cond: Expr;
+}
+
+/** Um caso do escolha: um ou mais valores (literais inteiros ou caracteres). */
+export interface SwitchCase {
+  values: Expr[];
+  body: Statement[];
+}
+
+/**
+ * `escolha (variavel)`. Padrão do Python (decisão de 2026-11-27): cada caso
+ * termina sozinho (o `pare` é automático e aparece no código gerado).
+ */
+export interface SwitchStmt {
+  kind: 'switch';
+  id: string;
+  varId: string;
+  cases: SwitchCase[];
+  /** "caso contrario". */
+  default: Statement[];
+}
+
+/** `pare`: sai da repetição mais próxima. */
+export interface BreakStmt {
+  kind: 'break';
+  id: string;
+}
+
+/** Comentário: só aparece no fluxograma e no código gerado. */
+export interface CommentStmt {
+  kind: 'comment';
+  id: string;
+  text: string;
+}
+
+export type Statement = ReadStmt | WriteStmt | AssignStmt | IfStmt | WhileStmt | ForStmt | DoWhileStmt | SwitchStmt | BreakStmt | CommentStmt;
 export type StatementKind = Statement['kind'];
 
 export interface Program {
@@ -142,10 +184,18 @@ export function childLists(stmt: Statement): Statement[][] {
       return [stmt.then, stmt.else];
     case 'while':
     case 'for':
+    case 'dowhile':
       return [stmt.body];
+    case 'switch':
+      return [...stmt.cases.map((c) => c.body), stmt.default];
     default:
       return [];
   }
+}
+
+/** É uma repetição (onde o `pare` vale)? */
+export function isLoop(stmt: Statement): boolean {
+  return stmt.kind === 'while' || stmt.kind === 'for' || stmt.kind === 'dowhile';
 }
 
 /** Percorre todos os blocos do programa (profundidade primeiro, na ordem do fluxograma). */
@@ -160,6 +210,9 @@ export function* walkStatements(body: Statement[]): Generator<Statement> {
 export function statementExprs(stmt: Statement): Expr[] {
   switch (stmt.kind) {
     case 'read':
+    case 'break':
+    case 'comment':
+    case 'switch':
       return [];
     case 'write':
       return stmt.parts;
@@ -167,6 +220,7 @@ export function statementExprs(stmt: Statement): Expr[] {
       return [stmt.value];
     case 'if':
     case 'while':
+    case 'dowhile':
       return [stmt.cond];
     case 'for':
       return [stmt.from, stmt.to];

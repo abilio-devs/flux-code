@@ -28,6 +28,8 @@ interface Props {
   activeTone?: ActiveTone;
   /** Resultado da condição do bloco ativo: destaca o rótulo Sim ou Não do caminho seguido. */
   activeBranch?: boolean;
+  /** Escolha: número do caso seguido (-1 = outro). */
+  activeCase?: number;
   /** Começo do nome do bloco para leitores de tela (o que tocar faz). */
   actionLabel?: string;
 }
@@ -38,7 +40,7 @@ const NO_ERRORS: ReadonlySet<string> = new Set();
  * Fluxograma com rolagem nativa (arrastar com um dedo) e zoom com pinça,
  * Ctrl+roda do mouse ou os botões −/+.
  */
-export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', activeBranch, actionLabel = 'Editar bloco', insertFilter, moving = false }: Props) {
+export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onSelectBlock, onInsert, activeKey = null, activeTone = 'run', activeBranch, activeCase, actionLabel = 'Editar bloco', insertFilter, moving = false }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(scale);
@@ -177,6 +179,13 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
     };
   }, [zoomTo]);
 
+  /** Rótulo do caminho seguido pelo bloco ativo (Sim/Não ou o caso do Escolha). */
+  const isTaken = (l: FlowLayout['labels'][number]) => {
+    if (l.owner !== activeKey) return false;
+    if (l.caseIndex !== undefined) return activeCase === l.caseIndex;
+    return activeBranch !== undefined && (l.tone === 'yes') === activeBranch;
+  };
+
   const sizer: CSSProperties = { width: layout.width * scale, height: layout.height * scale };
   const canvas: CSSProperties = { width: layout.width, height: layout.height, transform: `scale(${scale})` };
 
@@ -201,7 +210,7 @@ export function FlowChart({ layout, selectedId = null, errorIds = NO_ERRORS, onS
             </svg>
 
             {layout.labels.map((l, i) => (
-              <span key={i} className={`flow__label flow__label--${l.tone}${activeBranch !== undefined && l.owner === activeKey && (l.tone === 'yes') === activeBranch ? ' is-taken' : ''}`} style={{ left: l.x, top: l.y }}>
+              <span key={i} className={`flow__label flow__label--${l.tone}${isTaken(l) ? ' is-taken' : ''}`} style={{ left: l.x, top: l.y }}>
                 {l.text}
               </span>
             ))}

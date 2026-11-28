@@ -165,6 +165,44 @@ const fatorial: Program = (() => {
   };
 })();
 
+const calculadora: Program = (() => {
+  const b = builder('cm');
+  let n = 0;
+  const id = () => `cmx${++n}`;
+  const escolha = (name: string, cases: [Expr[], Statement[]][], otherwise: Statement[]): Statement => ({
+    kind: 'switch',
+    id: id(),
+    varId: `v_${name}`,
+    cases: cases.map(([values, body]) => ({ values, body })),
+    default: otherwise,
+  });
+  return {
+    version: 1,
+    name: 'Calculadora com menu',
+    variables: [variable('opcao', 'inteiro'), variable('a', 'real'), variable('b', 'real')],
+    body: [
+      { kind: 'comment', id: id(), text: 'Repete o menu até o usuário escolher 0' },
+      {
+        kind: 'dowhile',
+        id: id(),
+        body: [
+          b.leia('opcao', 'Opção (1 somar, 2 subtrair, 0 sair): '),
+          escolha(
+            'opcao',
+            [
+              [[int(1)], [b.leia('a', 'Primeiro número: '), b.leia('b', 'Segundo número: '), b.escreva(txt('Resultado: '), op('+', ref('a'), ref('b')))]],
+              [[int(2)], [b.leia('a', 'Primeiro número: '), b.leia('b', 'Segundo número: '), b.escreva(txt('Resultado: '), op('-', ref('a'), ref('b')))]],
+              [[int(0)], [b.escreva(txt('Até mais!'))]],
+            ],
+            [b.escreva(txt('Opção inválida'))],
+          ),
+        ],
+        cond: op('!=', ref('opcao'), int(0)),
+      },
+    ],
+  };
+})();
+
 export interface Example {
   program: Program;
   /** O que o exemplo ensina (aparece no cartão). */
@@ -181,4 +219,5 @@ export const EXAMPLES: readonly Example[] = [
   { program: somaAteZero, topic: 'Repetição que depende do usuário', sampleInputs: ['3', '4', '5', '0'] },
   { program: tabuada, topic: 'Repetição com Para', sampleInputs: ['7'] },
   { program: fatorial, topic: 'Acumular dentro do Para', sampleInputs: ['5'] },
+  { program: calculadora, topic: 'Menu com Escolha e Faça-enquanto', sampleInputs: ['1', '2', '3.5', '7', '2', '10', '4', '0'] },
 ];

@@ -2,7 +2,7 @@
  * Validação do programa inteiro. Roda a cada edição; cada problema aponta
  * para o bloco (`blockId`) ou a variável (`varId`) que o aluno precisa corrigir.
  */
-import { walkStatements, type Program, type Statement } from './ast';
+import { childLists, exprVarIds, isLoop, walkStatements, type Program, type Statement } from './ast';
 import { checkVariableName } from './names';
 import { TYPE_LABEL, assignMessage, canAssign, inferType, varLookup, type VarLookup } from './typecheck';
 
@@ -21,10 +21,35 @@ export function validateProgram(program: Program): Issue[] {
     if (problem) issues.push({ varId: v.id, message: problem.message });
   }
   const vars = varLookup(program.variables);
+  for (const v of program.variables) {
+    if (!v.constValue) continue;
+    const r = inferType(v.constValue, vars);
+    if (exprVarIds(v.constValue).length > 0) issues.push({ varId: v.id, message: `O valor da constante “${v.name}” não pode usar variáveis: use só números, textos ou verdadeiro/falso.` });
+    else if (!r.ok) issues.push({ varId: v.id, message: r.message });
+    else if (!canAssign(v.type, r.type)) issues.push({ varId: v.id, message: assignMessage(v.name, v.type, r.type) });
+  }
   for (const stmt of walkStatements(program.body)) {
     for (const message of checkStatement(stmt, vars)) issues.push({ blockId: stmt.id, message });
   }
+  checkBreaks(program.body, 'none', issues);
   return issues;
+}
+
+/**
+ * O Pare só vale dentro de uma repetição. Dentro de um caso do Escolha (sem uma
+ * repetição no meio) ele é recusado: no C++ ele sairia só do escolha.
+ */
+function checkBreaks(list: Statement[], inside: 'none' | 'loop' | 'switch', issues: Issue[]): void {
+  for (const s of list) {
+    if (s.kind === 'break') {
+      if (inside === 'none') issues.push({ blockId: s.id, message: 'O Pare só funciona dentro de uma repetição (Enquanto, Para ou Faça-enquanto).' });
+      else if (inside === 'switch') {
+        issues.push({ blockId: s.id, message: 'Dentro do Escolha cada caso já termina sozinho. Este Pare não é necessário: apague ele.' });
+      }
+    }
+    const next = isLoop(s) ? 'loop' : s.kind === 'switch' ? 'switch' : inside;
+    for (const l of childLists(s)) checkBreaks(l, next, issues);
+  }
 }
 
 /** Problemas de um bloco só (sem olhar os blocos de dentro dele). */
@@ -33,7 +58,38 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
   switch (stmt.kind) {
     case 'read':
       if (!vars.has(stmt.varId)) msgs.push(MISSING_VAR);
+      else if (vars.get(stmt.varId)!.constValue) msgs.push(constMessage(vars.get(stmt.varId)!.name));
       break;
+    case 'break':
+    case 'comment':
+      break;
+    case 'switch': {
+      const v = vars.get(stmt.varId);
+      if (!v) {
+        msgs.push(MISSING_VAR);
+        break;
+      }
+      if (v.type !== 'inteiro' && v.type !== 'caracter') {
+        msgs.push(`O Escolha funciona com variável inteiro ou caracter, mas “${v.name}” é ${v.type}.`);
+        break;
+      }
+      if (stmt.cases.length === 0) msgs.push('O Escolha precisa de pelo menos um caso.');
+      const seen = new Set<string>();
+      for (const [i, c] of stmt.cases.entries()) {
+        if (c.values.length === 0) msgs.push(`O caso ${i + 1} do Escolha está sem valor.`);
+        for (const val of c.values) {
+          const okKind = v.type === 'inteiro' ? val.kind === 'int' : val.kind === 'char';
+          if (!okKind) {
+            msgs.push(v.type === 'inteiro' ? 'Os casos do Escolha precisam ser números inteiros.' : 'Os casos do Escolha precisam ser um caractere só (ex.: S).');
+            continue;
+          }
+          const key = String(val.kind === 'int' || val.kind === 'char' ? val.value : '');
+          if (seen.has(key)) msgs.push(`O valor ${val.kind === 'char' ? `'${key}'` : key} aparece em mais de um caso.`);
+          seen.add(key);
+        }
+      }
+      break;
+    }
     case 'write':
       if (stmt.parts.length === 0) msgs.push('O Escreva está vazio: escolha o que mostrar na tela.');
       for (const part of stmt.parts) {
@@ -47,15 +103,20 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
         msgs.push(MISSING_VAR);
         break;
       }
+      if (target.constValue) {
+        msgs.push(constMessage(target.name));
+        break;
+      }
       const r = inferType(stmt.value, vars);
       if (!r.ok) msgs.push(r.message);
       else if (!canAssign(target.type, r.type)) msgs.push(assignMessage(target.name, target.type, r.type));
       break;
     }
     case 'if':
-    case 'while': {
+    case 'while':
+    case 'dowhile': {
       const r = inferType(stmt.cond, vars);
-      const blockLabel = stmt.kind === 'if' ? 'do Se' : 'do Enquanto';
+      const blockLabel = stmt.kind === 'if' ? 'do Se' : stmt.kind === 'while' ? 'do Enquanto' : 'do Faça-enquanto';
       if (!r.ok) msgs.push(r.message);
       else if (r.type !== 'logico') {
         msgs.push(`A condição ${blockLabel} precisa dar verdadeiro ou falso, mas esta dá um ${TYPE_LABEL[r.type]}.`);
@@ -65,6 +126,7 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
     case 'for': {
       const control = vars.get(stmt.varId);
       if (!control) msgs.push(MISSING_VAR);
+      else if (control.constValue) msgs.push(constMessage(control.name));
       else if (control.type !== 'inteiro') {
         msgs.push(`A variável que conta no Para precisa ser inteiro, mas “${control.name}” é ${control.type}.`);
       }
@@ -80,4 +142,8 @@ export function checkStatement(stmt: Statement, vars: VarLookup): string[] {
     }
   }
   return msgs;
+}
+
+function constMessage(name: string): string {
+  return `“${name}” é uma constante: o valor dela não pode mudar. Use outra variável.`;
 }

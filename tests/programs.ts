@@ -468,21 +468,4 @@ export const CASES: Case[] = [
     program: prog('Trigrafo', [], [escreva(txt('Tem certeza??! E isso?'))]),
     inputs: [],
   },
-  {
-    name: 'bubble sort (vários Para com o mesmo contador)',
-    program: prog('Bubble sort', [vetor('v', 'inteiro', 5), variavel('i', 'inteiro'), variavel('j', 'inteiro'), variavel('aux', 'inteiro')], [
-      para('i', int(0), int(4), 1, [leiaPos('v', [v('i')], 'Numero: ')]),
-      para('i', int(0), int(3), 1, [
-        para('j', int(0), op('-', int(3), v('i')), 1, [
-          se(op('>', pos('v', v('j')), pos('v', op('+', v('j'), int(1)))), [
-            atrib('aux', pos('v', v('j'))),
-            atribPos('v', [v('j')], pos('v', op('+', v('j'), int(1)))),
-            atribPos('v', [op('+', v('j'), int(1))], v('aux')),
-          ]),
-        ]),
-      ]),
-      para('i', int(0), int(4), 1, [escrevaJunto(pos('v', v('i')), txt(' '))]),
-    ]),
-    inputs: ['5', '3', '8', '1', '4'],
-  },
 ];

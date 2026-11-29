@@ -124,3 +124,35 @@ describe('Python: vários Para com o mesmo contador (bubble sort)', () => {
   });
 });
 
+describe('Python: Escolha vira match/case e faça-enquanto sai com a condição invertida', () => {
+  it('match com "|" para vários valores e case _ para o caso contrário', () => {
+    const p: Program = {
+      version: 1,
+      name: 't',
+      variables: [{ id: 'o', name: 'opcao', type: 'inteiro' }],
+      body: [
+        {
+          kind: 'dowhile',
+          id: 'd',
+          body: [
+            {
+              kind: 'switch',
+              id: 's',
+              varId: 'o',
+              cases: [{ values: [{ kind: 'int', value: 1 }, { kind: 'int', value: 2 }], body: [] }],
+              default: [{ kind: 'write', id: 'w', parts: [{ kind: 'text', value: 'x' }] }],
+            },
+          ],
+          cond: { kind: 'binary', op: '!=', left: { kind: 'var', varId: 'o' }, right: { kind: 'int', value: 0 } },
+        },
+      ],
+    };
+    const py = codeText(generatePython(p));
+    expect(py).toContain('match opcao:');
+    expect(py).toContain('case 1 | 2:');
+    expect(py).toContain('case _:');
+    expect(py).toContain('if opcao == 0:');
+    expect(py).not.toContain('elif');
+  });
+});
+

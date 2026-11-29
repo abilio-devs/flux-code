@@ -36,7 +36,7 @@ export function CaseValueSheet({ type, onAdd, onClose }: Props) {
       <PanelHeader title="Valor do caso" onClose={onClose} onDone={type === 'caracter' ? sendChar : undefined} doneLabel="Adicionar" />
       <div className="panel__body case-sheet">
         {type === 'inteiro' ? (
-          <NumberPad decimal={false} onSend={sendInt} onChange={() => setError(null)} />
+          <NumberPad decimal={false} onSend={sendInt} onChange={() => setError(null)} sendLabel="Pôr" />
         ) : (
           <div className="field">
             <label className="field__label" htmlFor={charId}>

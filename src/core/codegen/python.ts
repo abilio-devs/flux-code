@@ -10,7 +10,7 @@ import { allVariables, childLists, exprVarIds, someExpr, programBodies, walkStat
 import { formatNumber, negate, quoteText } from '../format';
 import { varLookup, type VarLookup } from '../typecheck';
 import { BUILTINS } from '../builtins';
-import { COMPARISON, Writer, argNeedsParens, exprsOf, usedBuiltins, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
+import { COMPARISON, Writer, allStatements, argNeedsParens, exprsOf, usedBuiltins, isConcat, readsType, typeOf, usesIntOp, type GeneratedCode } from './common';
 
 type Ctx = 'top' | 'logic' | 'compare' | 'arith' | 'unary';
 
@@ -188,8 +188,7 @@ export function generatePython(program: Program): GeneratedCode {
         }
         // O "até" é inclusivo: range(1, 11) conta de 1 a 10.
         const delta = s.step > 0 ? 1 : -1;
-        const end =
-          s.to.kind === 'int' ? String(s.to.value + delta) : `${pyExpr(s.to, vars, 'arith')} ${delta > 0 ? '+' : '-'} 1`;
+        const end = rangeEnd(s.to, delta, vars);
         const step = s.step === 1 ? '' : `, ${s.step}`;
         out.line(`for ${i} in range(${px(s.from)}, ${end}${step}):`, s.id);
         block(s.body, s.id);
@@ -200,22 +199,24 @@ export function generatePython(program: Program): GeneratedCode {
         out.line('while True:', s.id);
         out.indented(() => {
           s.body.forEach(statement);
-          out.line(`if not (${px(s.cond)}):`, s.id);
+          out.line(`if ${pyNot(s.cond, vars)}:`, s.id);
           out.indented(() => out.line('break', s.id));
         });
         break;
       case 'switch': {
-        // Padrão do Python: if/elif/else (cada caso termina sozinho).
-        const v = name(s.varId);
-        s.cases.forEach((c, i) => {
-          const test = c.values.map((x) => `${v} == ${px(x)}`).join(' or ');
-          out.line(`${i === 0 ? 'if' : 'elif'} ${test}:`, s.id);
-          block(c.body, s.id);
+        // match/case do Python 3.10+: cada caso termina sozinho (sem break), vários valores com "|".
+        out.line(`match ${name(s.varId)}:`, s.id);
+        out.indented(() => {
+          for (const c of s.cases) {
+            out.line(`case ${c.values.map((x) => px(x)).join(' | ')}:`, s.id);
+            block(c.body, s.id);
+          }
+          // "case _" é o caso contrário. Sem nenhum caso, ele precisa existir (match vazio não compila).
+          if (s.default.length > 0 || s.cases.length === 0) {
+            out.line('case _:', s.id);
+            block(s.default, s.id);
+          }
         });
-        if (s.default.length > 0) {
-          out.line(s.cases.length > 0 ? 'else:' : 'if True:', s.id);
-          block(s.default, s.id);
-        }
         break;
       }
       case 'break':
@@ -280,8 +281,34 @@ export function generatePython(program: Program): GeneratedCode {
     notes.push('Com números negativos, o // e o % do Python dão resultados diferentes do Portugol e do C++ (ex.: -7 // 2 dá -4, e não -3).');
   }
   if (readsType(program, vars, 'real')) notes.push('No Python, digite os números reais com ponto (7.5), e não com vírgula.');
+  if ([...allStatements(program)].some((st) => st.kind === 'switch')) notes.push('O match/case (o Escolha) só existe a partir do Python 3.10. Num Python mais antigo, troque por if/elif/else.');
   if (used.has('arredondar')) notes.push('O round do Python arredonda o "meio" para o número par (round(2.5) dá 2): pode dar diferente do Portugol em números terminados em 5.');
   return { language: 'python', lines: out.lines, notes };
+}
+
+/**
+ * Fim do `range` (o "até" é inclusivo): soma 1 (ou tira 1, com passo negativo).
+ * `n - 1` vira só `n`, e `n - 3` vira `n - 2`: nada de `quantidade - 1 + 1`.
+ */
+function rangeEnd(to: Expr, delta: 1 | -1, vars: VarLookup): string {
+  if (to.kind === 'int') return String(to.value + delta);
+  if (to.kind === 'binary' && (to.op === '-' || to.op === '+') && to.right.kind === 'int') {
+    const k = (to.op === '-' ? -to.right.value : to.right.value) + delta;
+    const left = pyExpr(to.left, vars, 'arith');
+    if (k === 0) return left;
+    return `${left} ${k > 0 ? '+' : '-'} ${Math.abs(k)}`;
+  }
+  return `${pyExpr(to, vars, 'arith')} ${delta > 0 ? '+' : '-'} 1`;
+}
+
+const INVERSE: Partial<Record<string, string>> = { '==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>' };
+
+/** Condição negada para o "sai do laço" do faça-enquanto: `opcao != 0` vira `opcao == 0` (e não `not (opcao != 0)`). */
+function pyNot(cond: Expr, vars: VarLookup): string {
+  const c = cond.kind === 'group' ? cond.inner : cond;
+  if (c.kind === 'binary' && INVERSE[c.op]) return pyExpr({ ...c, op: INVERSE[c.op] as typeof c.op }, vars);
+  if (c.kind === 'unary' && c.op === 'nao') return pyExpr(c.operand, vars);
+  return `not (${pyExpr(cond, vars)})`;
 }
 
 const PY_ZERO: Record<DataType, string> = { inteiro: '0', real: '0.0', cadeia: '""', caracter: '" "', logico: 'False' };

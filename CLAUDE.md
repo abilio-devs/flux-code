@@ -111,6 +111,9 @@ Conteúdo coberto: **sequência, decisão, repetição, vetores e matrizes, fun�
 | 2026-11-28 | **Tema escuro automático** (`prefers-color-scheme`): todas as cores são tokens em `index.css` (as telas não têm mais cor escrita direto, só o QR Code e o console, que já é escuro). No escuro, o texto sobre o azul de destaque é escuro (`--on-accent`) | Muitos alunos usam o celular no modo escuro |
 | 2026-11-28 | **Dica do arrastar aparece uma vez** (guardada no `localStorage`), quando o programa chega a 3 blocos; o tempo só corre com ela à vista | O arrastar não era descobrível; uma vez basta |
 | 2026-11-28 | **Python: um "para i" seguinte não conta como leitura do i** que o laço anterior deixou (ele dá valor novo antes de ler); cada Para continua `range` | No bubble sort os três Para viravam `while` sem precisar |
+| 2026-11-28 | **Escolha vira `match`/`case` no Python** (substitui o `if/elif/else` da Fase 7). A tela Código avisa que precisa do Python 3.10+ | Pedido do professor: é o Python que o aluno vai ver hoje; os testes rodam em 3.12/3.14 |
+| 2026-11-28 | **Python mais limpo:** `range(0, quantidade)` em vez de `range(0, quantidade - 1 + 1)`, e o faça-enquanto sai com `if opcao == 0: break` em vez de `if not (opcao != 0)` | Código parecido com o que o aluno escreveria |
+| 2026-11-28 | **Exemplos novos: "Ordenar números (bubble sort)" e "Biblioteca (vetor de livros)"**, os dois montados primeiro pelo app como teste de uso | O professor teve dificuldade com a biblioteca; o exemplo mostra o padrão "vetor + quantidade" |
 | 2026-11-27 | **Salvamento automático** (0,4 s depois de cada mudança e ao sair do app), sem botão Salvar. O topo do Montar mostra "Salvo no celular" | Aluno esquece de salvar; ninguém perde trabalho |
 | 2026-11-27 | **O app abre no último programa usado**; na primeira vez (ou se ele foi apagado), abre "Meus programas" com os exemplos | Volta direto ao que estava fazendo |
 | 2026-11-27 | **Exemplos e programas recebidos viram cópias** em Meus programas (nome repetido ganha " 2") | O aluno pode mexer à vontade sem estragar o original |
@@ -138,7 +141,7 @@ src/
     names.ts       validação de nomes de variáveis
     reserved.ts    palavras reservadas de Portugol, C++ e Python
     validate.ts    validação do programa inteiro (problemas por bloco/variável)
-    examples.ts    programas de exemplo (Média das notas)
+    examples.ts    programas de exemplo (13, todos nos testes de equivalência)
     edit.ts        operações IMUTÁVEIS de edição (inserir, trocar, apagar, subir/descer, mover para qualquer "+"; variáveis)
     format.ts      expressão → texto estilo Portugol (usado nos blocos); nome curto do bloco (blockLabel)
     values.ts      valores em execução, formato no console/teste de mesa, leitura do que o aluno digita
@@ -285,7 +288,7 @@ programa {
 | Real recebendo inteiro | Em Python `r = 7` continua inteiro e mostra `7` | ✅ Gerador Python escreve `r = 7.0` ou `float(a)` |
 | Ler texto com espaço | `cin >> nome` lê só "Ana" de "Ana Maria" | ✅ C++ usa `getline(cin >> ws, nome)` |
 | Ler logico | Não existe leitura direta de verdadeiro/falso | ✅ Python: `input() == "verdadeiro"`; C++ lê numa string e compara |
-| Escolha-caso (Fase 7) | Python não tem `switch` (o `match` só existe a partir do 3.10) | ✅ Padrão do Python (decisão do professor): cada caso termina sozinho. Python `if/elif/else`; Portugol `caso ...: ... pare`; C++ `switch` com `break`. Pare direto num caso é recusado (no C++ sairia só do switch) |
+| Escolha-caso (Fase 7) | Python não tem `switch` (o `match` só existe a partir do 3.10) | ✅ Padrão do Python (decisão do professor): cada caso termina sozinho. ~~Python `if/elif/else`~~ **Python `match`/`case`** (desde 2026-11-28: vários valores com `\|`, caso contrário `case _`, aviso de Python 3.10+ na tela Código); Portugol `caso ...: ... pare`; C++ `switch` com `break`. Pare direto num caso é recusado (no C++ sairia só do switch) |
 | Vetor (Fase 8) | Portugol e C++ têm tamanho fixo; lista do Python cresce | Python `v = [0] * 10`; índice fora do limite é **erro do aluno** no interpretador ("posição 10 não existe, o vetor vai de 0 a 9"), igual em todas |
 | Vetor como parâmetro (Fase 10) | Em Portugol/C++ o vetor é passado por referência | Python já passa a lista por referência; C++ `int v[]`. Mostrar no teste de mesa que a função mudou o vetor de fora |
 | Função antes do uso (Fase 10) | C++ exige a função declarada antes do `main` | Gerador C++ escreve os protótipos no começo; Python define as funções antes do código principal |
@@ -395,3 +398,4 @@ programa {
 | 2026-11-28 | **UX de severidade alta (P1 a P4):** painel mexido não fecha ao tocar fora, painel do bloco com altura estável ("Tudo certo: toque em Pronto."), controles do Executar fixos no pé da tela, Continuar desativado no Leia, rolagem refeita quando o quadro muda de tamanho (`ResizeObserver`), "+" com 44 px em qualquer zoom. Quick wins publicados antes (Actions OK). Conferido no navegador em 375px. |
 | 2026-11-28 | **Bugs 6 a 19 e UX média/baixa (P5 a P20).** Bugs: ver as decisões do dia (real como no Python, limite do inteiro, link sem quebra de linha, C++ com getline, temporárias no cout, avisos, recursão). UX: atalhos do Escreva, cursor e Pronto no teclado de fichas, faixa de valores no Executar, cartões empilhados com atalhos, problemas da função no painel, rótulos. Rolagem imediata quando o quadro muda de tamanho (a suave era interrompida). 9 programas novos de equivalência e `src/core/bugs.test.ts`. 184 testes de unidade + 162 de equivalência. Conferido no navegador em 375px. |
 | 2026-11-28 | **UX que tinha ficado para depois:** Pronto no rodapé dos painéis e lixeira pequena, dica do arrastar uma vez, tema escuro automático (cores todas em tokens). **Teste de uso: bubble sort montado pelo app** (5 números, dois Para, Se com troca) e rodado: saiu `1 3 4 5 8`. Achados corrigidos: Para escolhia o vetor como contador, Python com `while` desnecessário, "+" vazios sem nome. Bubble sort virou caso de equivalência. 185 testes de unidade + 165 de equivalência. |
+| 2026-11-28 | **Escolha → `match`/`case` no Python** (com aviso de 3.10+), `range` e saída do faça-enquanto mais limpos. **Biblioteca montada pelo app** (vetor `livros[10]` + `quantidade`, menu com Escolha: cadastrar, listar, buscar, sair) e rodada com sucesso. Bubble sort e Biblioteca viraram exemplos (13 no total, todos na equivalência). Achados: valor do caso com botão "Enviar" (virou "Pôr"); Escolha com muitos casos fica largo no celular (anotado). 190 testes de unidade + 168 de equivalência. |

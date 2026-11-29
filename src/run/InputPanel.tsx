@@ -46,7 +46,18 @@ export function InputPanel({ request, onSubmit }: Props) {
   );
 }
 
-export function NumberPad({ decimal, onSend, onChange }: { decimal: boolean; onSend(t: string): void; onChange(): void }) {
+export function NumberPad({
+  decimal,
+  onSend,
+  onChange,
+  sendLabel = 'Enviar',
+}: {
+  decimal: boolean;
+  onSend(t: string): void;
+  onChange(): void;
+  /** Texto do botão de confirmar ("Enviar" no Leia; "Pôr" ao montar um caso do Escolha). */
+  sendLabel?: string;
+}) {
   const [text, setText] = useState('');
   // Ref atualizada na hora: um Enter logo depois de um número precisa ver o número.
   const textRef = useRef(text);
@@ -131,7 +142,7 @@ export function NumberPad({ decimal, onSend, onChange }: { decimal: boolean; onS
           0
         </button>
         <button type="button" className="key key--accent input-pad__send" onClick={() => onSend(text)} disabled={text === '' || text === '-'}>
-          Enviar
+          {sendLabel}
         </button>
       </div>
     </>

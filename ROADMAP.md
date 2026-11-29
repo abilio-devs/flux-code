@@ -145,6 +145,12 @@ Relatórios em `docs/relatorios/bugs.md` (19 bugs) e `docs/relatorios/ux.md` (20
 - [x] Quick wins de UX (11 de 12; o cabeçalho "funcao ..." do cartão continua em Portugol, de propósito)
 - [x] Problemas de UX de severidade alta (P1 a P4): painel mexido não fecha ao tocar fora, controles do Executar fixos no pé da tela, rolagem que desvia do zoom e refaz ao mudar o tamanho, "+" com 44 px em qualquer zoom
 
+## Pedidos do professor (2026-11-28)
+- [x] Escolha vira `match`/`case` no Python (com aviso de Python 3.10+)
+- [x] Exemplos "Ordenar números (bubble sort)" e "Biblioteca (vetor de livros)", montados primeiro pelo app
+- [ ] Escolha com muitos casos fica largo no celular (cada caso é uma coluna): pensar num desenho em lista para 4+ casos
+- [ ] Escolha poderia já vir com a variável do Leia de logo antes escolhida
+
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)
 - [ ] Exercícios com correção automática
 - [ ] Modo Arduino (setup/loop, LED e botão simulados)

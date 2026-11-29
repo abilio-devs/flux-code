@@ -223,6 +223,111 @@ const notasDaTurma: Program = (() => {
   };
 })();
 
+const bubbleSort: Program = (() => {
+  const b = builder('bs');
+  const at = (name: string, ...indices: Expr[]): Expr => ({ kind: 'index', varId: `v_${name}`, indices });
+  const j1 = op('+', ref('j'), int(1));
+  return {
+    version: 1,
+    name: 'Ordenar números (bubble sort)',
+    variables: [{ id: 'v_v', name: 'v', type: 'inteiro', dims: [5] }, variable('i', 'inteiro'), variable('j', 'inteiro'), variable('aux', 'inteiro')],
+    body: [
+      b.para('i', int(0), int(4), [{ kind: 'read', id: 'bs_leia', varId: 'v_v', indices: [ref('i')], prompt: 'Número: ' }]),
+      { kind: 'comment', id: 'bs_c1', text: 'Compara vizinhos e troca quando estão fora de ordem; o maior "borbulha" para o fim' },
+      b.para('i', int(0), int(3), [
+        b.para('j', int(0), op('-', int(3), ref('i')), [
+          b.se(op('>', at('v', ref('j')), at('v', j1)), [
+            b.atrib('aux', at('v', ref('j'))),
+            { kind: 'assign', id: 'bs_troca1', varId: 'v_v', indices: [ref('j')], value: at('v', j1) },
+            { kind: 'assign', id: 'bs_troca2', varId: 'v_v', indices: [j1], value: ref('aux') },
+          ]),
+        ]),
+      ]),
+      b.para('i', int(0), int(4), [b.escrevaJunto(at('v', ref('i')), txt(' '))]),
+    ],
+  };
+})();
+
+/**
+ * "Biblioteca": vetor de títulos + contador de quantos já foram guardados.
+ * O truque que trava os alunos: o vetor tem 10 casas, mas só as primeiras
+ * `quantidade` têm livro; listar e buscar vão só até `quantidade - 1`.
+ */
+const biblioteca: Program = (() => {
+  const b = builder('bi');
+  let n = 0;
+  const id = () => `bix${++n}`;
+  const at = (name: string, ...indices: Expr[]): Expr => ({ kind: 'index', varId: `v_${name}`, indices });
+  const bool = (value: boolean): Expr => ({ kind: 'bool', value });
+  const ultimo = op('-', ref('quantidade'), int(1));
+  return {
+    version: 1,
+    name: 'Biblioteca (vetor de livros)',
+    variables: [
+      { id: 'v_livros', name: 'livros', type: 'cadeia', dims: [10] },
+      variable('quantidade', 'inteiro'),
+      variable('opcao', 'inteiro'),
+      variable('i', 'inteiro'),
+      variable('busca', 'cadeia'),
+      variable('achou', 'logico'),
+    ],
+    body: [
+      { kind: 'comment', id: id(), text: 'quantidade = quantos livros já estão no vetor (o próximo vai na posição quantidade)' },
+      b.atrib('quantidade', int(0)),
+      {
+        kind: 'dowhile',
+        id: id(),
+        body: [
+          b.escreva(txt('1-Cadastrar  2-Listar  3-Buscar  0-Sair')),
+          b.leia('opcao', 'Opção: '),
+          {
+            kind: 'switch',
+            id: id(),
+            varId: 'v_opcao',
+            cases: [
+              {
+                values: [int(1)],
+                body: [
+                  b.se(
+                    op('<', ref('quantidade'), int(10)),
+                    [
+                      { kind: 'read', id: id(), varId: 'v_livros', indices: [ref('quantidade')], prompt: 'Título: ' },
+                      b.atrib('quantidade', op('+', ref('quantidade'), int(1))),
+                    ],
+                    [b.escreva(txt('A estante está cheia!'))],
+                  ),
+                ],
+              },
+              {
+                values: [int(2)],
+                body: [
+                  b.se(
+                    op('==', ref('quantidade'), int(0)),
+                    [b.escreva(txt('Nenhum livro cadastrado.'))],
+                    [b.para('i', int(0), ultimo, [b.escreva(op('+', ref('i'), int(1)), txt(' - '), at('livros', ref('i')))])],
+                  ),
+                ],
+              },
+              {
+                values: [int(3)],
+                body: [
+                  b.leia('busca', 'Título procurado: '),
+                  b.atrib('achou', bool(false)),
+                  b.para('i', int(0), ultimo, [b.se(op('==', at('livros', ref('i')), ref('busca')), [b.atrib('achou', bool(true))])]),
+                  b.se(ref('achou'), [b.escreva(txt('Temos esse livro!'))], [b.escreva(txt('Não temos esse livro.'))]),
+                ],
+              },
+              { values: [int(0)], body: [b.escreva(txt('Até logo!'))] },
+            ],
+            default: [b.escreva(txt('Opção inválida.'))],
+          },
+        ],
+        cond: op('!=', ref('opcao'), int(0)),
+      },
+    ],
+  };
+})();
+
 const mediaComFuncoes: Program = (() => {
   const b = builder('mf');
   const a: Variable = { id: 'v_a', name: 'a', type: 'real' };
@@ -304,6 +409,8 @@ export const EXAMPLES: readonly Example[] = [
   { program: fatorial, topic: 'Acumular dentro do Para', sampleInputs: ['5'] },
   { program: calculadora, topic: 'Menu com Escolha e Faça-enquanto', sampleInputs: ['1', '2', '3.5', '7', '2', '10', '4', '0'] },
   { program: notasDaTurma, topic: 'Vetor: guardar várias notas e comparar', sampleInputs: ['7', '5.5', '9', '3', '10'] },
+  { program: bubbleSort, topic: 'Vetor: ordenar com dois Para e troca', sampleInputs: ['5', '3', '8', '1', '4'] },
+  { program: biblioteca, topic: 'Vetor de textos com menu: cadastrar, listar, buscar', sampleInputs: ['2', '1', 'Dom Casmurro', '1', 'O Cortiço', '2', '3', 'O Cortiço', '3', 'Iracema', '9', '0'] },
   { program: mediaComFuncoes, topic: 'Funções: uma calcula e devolve, a outra só mostra', sampleInputs: ['6', '9'] },
   { program: adivinhe, topic: 'Jogo: sorteio, Faça-enquanto e Se', sampleInputs: [], random: true },
 ];

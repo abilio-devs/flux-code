@@ -52,10 +52,116 @@
   --key-alt-bg: #d3d8e0;
   --keyboard-bg: #e4e7ec;
 
+  /* Superfícies e linhas extras (antes escritas direto no CSS das telas). */
+  --soft-bg: #f0f2f5;
+  --surface-alt: #f7f9ff;
+  --line-strong: #c8ccd4;
+  --ink-soft: #4a5060;
+  --ink-dim: #8a91a0;
+  --on-accent: #ffffff;
+  --accent-disabled: #c9d3ee;
+  --grid-dot: #cfd4dc;
+  --key-shadow: #b9bec8;
+  --tok-num-bg: #fff1e3;
+  --tok-num-border: #f5cfa6;
+  --tok-text-border: #a9dccd;
+  --tok-bool-border: #d4c2f5;
+  --stop-fill: #efe6ff;
+  --stop-stroke: #5a2fa8;
+  --stop-ink: #3e2475;
+  --note-fill: #fffbe6;
+  --note-stroke: #b8a24a;
+  --note-ink: #5c4d10;
+  --card-bg: rgba(255, 255, 255, 0.7);
+
   --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-code: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   color-scheme: light;
+}
+
+/*
+ * Tema escuro: segue o modo do celular. Muitos alunos usam o celular no escuro,
+ * e o app inteiro claro à noite cansa. As cores dos blocos mantêm a família
+ * (verde, azul, laranja, roxo) para o fluxograma continuar igual ao do papel.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c;
+    --surface: #1c2029;
+    --border: #2f3542;
+    --ink: #e8eaef;
+    --ink-muted: #a7adba;
+    --accent: #6f9bff;
+    --accent-ink: #c9d8ff;
+
+    --io-fill: #12352d;
+    --io-stroke: #3cc39f;
+    --io-ink: #bdf2e2;
+    --proc-fill: #1a2850;
+    --proc-stroke: #6f9bff;
+    --proc-ink: #cddbff;
+    --dec-fill: #3a2410;
+    --dec-stroke: #f0923a;
+    --dec-ink: #ffdcb8;
+    --loop-fill: #2a1f45;
+    --loop-stroke: #a98af0;
+    --loop-ink: #e2d6ff;
+    --term-fill: #2a2f3a;
+    --term-stroke: #9aa1b0;
+
+    --edge: #8f96a6;
+    --yes-bg: #12352d;
+    --yes-ink: #bdf2e2;
+    --no-bg: #45181a;
+    --no-ink: #ffcaca;
+
+    --ok-bg: #12352d;
+    --ok-ink: #bdf2e2;
+    --warn-bg: #3d3210;
+    --warn-ink: #ffe7a3;
+    --err-bg: #45181a;
+    --err-ink: #ffcaca;
+    --err-stroke: #ff6b66;
+    --neutral-bg: #2a2f3a;
+    --neutral-ink: #d3d7df;
+
+    --run-stroke: #ffb020;
+    --run-glow: rgba(255, 176, 32, 0.7);
+    --run-bg: #4a3608;
+    --run-ink: #ffe2a3;
+
+    --chip-var-bg: #1a2850;
+    --chip-var-border: #34477a;
+    --chip-var-ink: #cddbff;
+    --key-bg: #2a2f3a;
+    --key-alt-bg: #3a404d;
+    --keyboard-bg: #161a22;
+
+    --soft-bg: #262b36;
+    --surface-alt: #20252f;
+    --line-strong: #4a5160;
+    --ink-soft: #c6cbd5;
+    --ink-dim: #8f96a6;
+    /* Texto em cima da cor de destaque: escuro, porque o azul do tema escuro é claro. */
+    --on-accent: #0b1020;
+    --accent-disabled: #2f3d63;
+    --grid-dot: #2c3240;
+    --key-shadow: #0b0d12;
+    --tok-num-bg: #3a2410;
+    --tok-num-border: #7a4a1c;
+    --tok-text-border: #2f6b5a;
+    --tok-bool-border: #5a4690;
+    --stop-fill: #2a1f45;
+    --stop-stroke: #b89cff;
+    --stop-ink: #e2d6ff;
+    --note-fill: #34301a;
+    --note-stroke: #b8a24a;
+    --note-ink: #f0e2a0;
+    --card-bg: rgba(28, 32, 41, 0.85);
+
+    color-scheme: dark;
+  }
 }
 
 * {

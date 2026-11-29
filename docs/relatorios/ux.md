@@ -88,13 +88,13 @@ Severidade: **alta** = faz o aluno perder trabalho, travar ou desistir; **média
 - **Impacto:** a Fase 10 (funções) fica escondida. O aluno não descobre como criar uma função nem onde ela está.
 - **Recomendação:** (a) tirar "+ Nova" e "ƒ Função" da rolagem: fixar os dois à esquerda (ou num botão "+" único que pergunta "Variável ou função?"); (b) no celular em pé, **organizar os cartões um embaixo do outro**; (c) pôr no topo do quadro uma fileira de "abas" dos cartões (`Programa principal · media · mostrarSituacao`) que rola até o cartão: navegação com 1 toque, sem pinça.
 
-### P9. Pronto longe do polegar; Apagar perto dele (média) — ✅ em parte, 2026-11-28 (Pronto no pé do teclado de fichas, Limpar no topo)
+### P9. Pronto longe do polegar; Apagar perto dele (média) — ✅ corrigido em 2026-11-28 (Pronto no pé do teclado e dos painéis; Apagar virou lixeira pequena)
 - **Telas:** todos os painéis (bloco, variável, função, teclado de fichas, renomear).
 - **Evidência:** `PanelHeader` (`Sheet.tsx:60-93`) põe o **Pronto no canto superior direito** do painel. No teclado de fichas, que ocupa a tela toda, ele fica em **y=28**, a ~780 px do polegar. No painel do bloco, **"Apagar" é o botão mais baixo e mais largo** (`BlockEditor.tsx:534`), na zona natural do polegar. O "Limpar" do teclado de fichas (`ExpressionKeyboard.tsx:378-380`) apaga a expressão inteira, sem confirmação nem desfazer, colado em "falso" e no ⌫.
 - **Impacto:** uso com uma mão (§7) prejudicado; risco de apagar sem querer exatamente com o botão mais fácil de alcançar.
 - **Recomendação:** (a) **no teclado de fichas, pôr um "Pronto ✓" grande no lugar do "Limpar"** (canto inferior direito, como o "Enviar" do Leia) e mover o "Limpar" para o topo, ao lado do X, ou fazer ele só funcionar com um toque longo; (b) nos painéis, repetir o Pronto como botão largo no rodapé e trocar o "Apagar" largo por um ícone de lixeira menor no cabeçalho.
 
-### P10. Arrastar bloco e toque longo não são descobríveis (média) — ✅ em parte, 2026-11-28 (dica no painel do bloco)
+### P10. Arrastar bloco e toque longo não são descobríveis (média) — ✅ corrigido em 2026-11-28 (dica que aparece uma vez, ao chegar a 3 blocos, e dica no painel do bloco)
 - **Tela:** Montar.
 - **Evidência:** o arrastar existe (`FlowChart.tsx:13`, 380 ms, com vibração em `:243`), mas **não há nenhuma dica na interface**. Nenhum texto menciona "segure o bloco". O "⇄ Mover" do painel resolve, mas exige 3 toques e um modo.
 - **Impacto:** o recurso da Fase 9 vai ficar sem uso; quem encontrar por acaso pode achar que "travou" (o bloco gruda no dedo).
@@ -153,7 +153,7 @@ Severidade: **alta** = faz o aluno perder trabalho, travar ou desistir; **média
 - O "Pronto" do seletor de bloco não existe: o "Cancelar" fica no fim de uma lista que já passa da tela (o "Comentário" fica cortado em 812 px) → pôr o X no cabeçalho, como nos outros painéis.
 - "+ Nova" na faixa de variáveis não diz "variável" (o leitor de tela lê só "Nova") → `aria-label="Nova variável"`.
 
-### P20. Acessibilidade de leitor de tela (baixa) — ✅ em parte, 2026-11-28 (o "+" diz onde fica; o console já era região viva; tema escuro fica para depois)
+### P20. Acessibilidade de leitor de tela (baixa) — ✅ corrigido em 2026-11-28 (o "+" diz onde fica, inclusive "no caminho Sim"; tema escuro seguindo o celular)
 - O console não é região viva (`ConsoleView`): o que o programa escreve não é anunciado. Os 9 "+" têm o mesmo nome "Inserir bloco aqui" (`FlowChart.tsx:518`) → "Inserir bloco depois de ‘Leia n1’".
 - Não há tema escuro. Muitos alunos usam o celular no modo escuro; o app inteiro claro à noite cansa. (Baixo esforço com as variáveis já existentes em `index.css`; ver seção 3.)
 

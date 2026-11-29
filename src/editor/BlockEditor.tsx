@@ -7,7 +7,7 @@ import { checkStatement } from '../core/validate';
 import { Shape } from '../flow/Shape';
 import { BLOCK_INFO, draftFromStatement, draftToStatement, emptyDraft, type Draft } from './blocks';
 import { ExpressionKeyboard, type Expectation } from './ExpressionKeyboard';
-import { PanelHeader, Sheet } from './Sheet';
+import { PanelFooter, PanelHeader, Sheet } from './Sheet';
 import { VariableSheet } from './VariableSheet';
 import { VarPicker } from './VarPicker';
 import { CaseValueSheet } from './CaseValueSheet';
@@ -537,7 +537,7 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
                 value={draft.varId}
                 onChange={(varId) => update({ varId })}
                 onCreate={() => setNewVar({ presetType: 'inteiro' })}
-                filter={(v) => v.type === 'inteiro' && !v.constValue}
+                filter={(v) => v.type === 'inteiro' && !v.constValue && !v.dims}
                 emptyHint="O Para precisa de uma variável do tipo inteiro (ex.: i)."
               />
               <div className="field-row">
@@ -615,14 +615,23 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
                       ⇄ Mover
                     </button>
                   )}
-                  <button type="button" className="btn btn--danger-soft" onClick={() => (inside > 0 ? setConfirmDelete(true) : onDelete())}>
-                    Apagar
+                  <button
+                    type="button"
+                    className="btn btn--danger-soft block-actions__delete"
+                    aria-label="Apagar este bloco"
+                    title="Apagar"
+                    onClick={() => (inside > 0 ? setConfirmDelete(true) : onDelete())}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="stroke-icon">
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
+                    </svg>
                   </button>
                 </>
               )}
             </div>
           )}
         </div>
+        <PanelFooter onDone={save} disabled={!result.ok} />
       </Sheet>
       {keyboard}
       {varSheet}

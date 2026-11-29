@@ -120,6 +120,9 @@ function readsOutside(list: Statement[], loop: ForStmt): boolean {
   for (const s of list) {
     if (s === loop) continue;
     if (exprsOf(s).some(mentions)) return true;
+    // Outro Para com o mesmo contador dá um valor novo a ele antes de qualquer leitura de dentro:
+    // o que o corpo dele lê não é o valor que este laço deixou (ex.: vários "para i" seguidos).
+    if (s.kind === 'for' && s.varId === loop.varId) continue;
     if (childLists(s).some((c) => readsOutside(c, loop))) return true;
   }
   return false;

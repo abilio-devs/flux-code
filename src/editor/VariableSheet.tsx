@@ -5,7 +5,7 @@ import { varLookup } from '../core/typecheck';
 import { ExpressionKeyboard } from './ExpressionKeyboard';
 import { checkVariableName } from '../core/names';
 import { TYPE_INFO } from './blocks';
-import { PanelHeader, Sheet } from './Sheet';
+import { PanelFooter, PanelHeader, Sheet } from './Sheet';
 
 interface Props {
   variables: readonly Variable[];
@@ -210,6 +210,7 @@ export function VariableSheet({ variables, editing, usage, presetType, onSave, o
           onCancel={() => setEditingValue(false)}
         />
       )}
+      <PanelFooter onDone={save} disabled={issue !== null || missingValue} />
     </Sheet>
   );
 }

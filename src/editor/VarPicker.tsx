@@ -28,7 +28,7 @@ export function VarPicker({ label, variables, value, onChange, onCreate, filter,
             onClick={() => onChange(v.id)}
           >
             <code>{v.name}</code>
-            <span className="chip__type">{v.type}</span>
+            <span className="chip__type">{v.type}{(v.dims ?? []).map((d) => `[${d}]`).join('')}</span>
           </button>
         ))}
         <button type="button" className="chip chip--new" onClick={onCreate}>

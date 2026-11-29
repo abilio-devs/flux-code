@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { DATA_TYPES, allVariables, newId, type DataType, type FunctionDef, type Program, type Variable } from '../core/ast';
 import { checkVariableName } from '../core/names';
 import { variableUsage } from '../core/edit';
-import { PanelHeader, Sheet } from './Sheet';
+import { PanelFooter, PanelHeader, Sheet } from './Sheet';
 
 interface Props {
   program: Program;
@@ -161,6 +161,7 @@ export function FunctionSheet({ program, editing, usage, onSave, onDelete, onClo
           </div>
         )}
       </div>
+      <PanelFooter onDone={save} disabled={blocked} />
     </Sheet>
   );
 }

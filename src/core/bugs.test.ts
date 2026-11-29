@@ -94,3 +94,33 @@ describe('bug 19: trigrafos no C++', () => {
     expect(quoteTextCpp('certeza??!')).toBe('"certeza\\?\\?!"');
   });
 });
+
+describe('Python: vários Para com o mesmo contador (bubble sort)', () => {
+  it('cada Para vira range: o "para i" seguinte não lê o i que o anterior deixou', () => {
+    const p: Program = {
+      version: 1,
+      name: 't',
+      variables: [
+        { id: 'i', name: 'i', type: 'inteiro' },
+        { id: 's', name: 's', type: 'inteiro' },
+      ],
+      body: [
+        { kind: 'for', id: 'a', varId: 'i', from: { kind: 'int', value: 0 }, to: { kind: 'int', value: 4 }, step: 1, body: [] },
+        {
+          kind: 'for',
+          id: 'b',
+          varId: 'i',
+          from: { kind: 'int', value: 0 },
+          to: { kind: 'int', value: 3 },
+          step: 1,
+          body: [{ kind: 'assign', id: 'c', varId: 's', value: { kind: 'var', varId: 'i' } }],
+        },
+      ],
+    };
+    const py = codeText(generatePython(p));
+    expect(py).toContain('for i in range(0, 5):');
+    expect(py).toContain('for i in range(0, 4):');
+    expect(py).not.toContain('while');
+  });
+});
+

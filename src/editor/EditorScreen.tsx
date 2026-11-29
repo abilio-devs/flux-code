@@ -1,5 +1,5 @@
-import { useMemo, useState, type Dispatch } from 'react';
-import { MAIN, allVariables, newId, scopeVariables, type DataType, type Expr, type FunctionDef, type Program, type StatementKind, type Variable } from '../core/ast';
+import { useEffect, useMemo, useState, type Dispatch } from 'react';
+import { MAIN, allVariables, newId, programBodies, scopeVariables, walkStatements, type DataType, type Expr, type FunctionDef, type Program, type StatementKind, type Variable } from '../core/ast';
 import {
   addVariable,
   deleteStatement,
@@ -72,6 +72,22 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
 
   const workspace = useMemo(() => layoutWorkspace(program), [program]);
   const issues = useMemo(() => validateProgram(program), [program]);
+
+  // Dica do arrastar: aparece uma vez só (no celular), quando o programa chega a 3 blocos.
+  const blockCount = useMemo(() => programBodies(program).reduce((n, { body }) => n + [...walkStatements(body)].length, 0), [program]);
+  const [dragTip, setDragTip] = useState(false);
+  useEffect(() => {
+    if (blockCount < 3 || seenDragTip()) return;
+    markDragTipSeen();
+    setDragTip(true);
+  }, [blockCount]);
+  // O tempo só corre com a dica à vista (painel aberto esconde a dica).
+  const tipVisible = dragTip && panel.kind === 'none';
+  useEffect(() => {
+    if (!tipVisible) return;
+    const timer = setTimeout(() => setDragTip(false), 7000);
+    return () => clearTimeout(timer);
+  }, [tipVisible]);
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
 
@@ -230,6 +246,16 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
             Toque no <b>+</b> para colocar o primeiro bloco.
           </p>
         )}
+        {dragTip && !moving && panel.kind === 'none' && (
+          <div className="drag-tip" role="status">
+            <p>
+              <b>Dica:</b> segure um bloco e arraste até outro “+” para mudar ele de lugar.
+            </p>
+            <button type="button" className="btn btn--small btn--soft" onClick={() => setDragTip(false)}>
+              Entendi
+            </button>
+          </div>
+        )}
         {issues.length > 0 && !moving && (
           <button type="button" className="issues-pill" onClick={openFirstIssue}>
             <span aria-hidden="true" className="issues-pill__icon">!</span>
@@ -351,4 +377,23 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
       )}
     </div>
   );
+}
+
+const DRAG_TIP_KEY = 'flux-code:dica-arrastar';
+
+/** A dica já apareceu neste celular? (sem armazenamento, ela aparece de novo: tudo bem) */
+function seenDragTip(): boolean {
+  try {
+    return localStorage.getItem(DRAG_TIP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markDragTipSeen(): void {
+  try {
+    localStorage.setItem(DRAG_TIP_KEY, '1');
+  } catch {
+    // Navegador bloqueou o armazenamento: a dica pode aparecer de novo outro dia.
+  }
 }

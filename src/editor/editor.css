@@ -54,7 +54,7 @@
   height: 24px;
   border-radius: 12px;
   background: var(--err-stroke);
-  color: #ffffff;
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -92,7 +92,7 @@
 .picker__card:hover,
 .picker__card:focus-visible {
   border-color: var(--accent);
-  background: #f7f9ff;
+  background: var(--surface-alt);
 }
 
 .picker__name {
@@ -111,7 +111,7 @@
   min-height: 52px;
   width: 100%;
   padding: 8px 12px 8px 14px;
-  border: 1px solid #c8ccd4;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface);
   display: flex;
@@ -188,7 +188,9 @@
 }
 
 .block-actions > .btn {
-  flex: 1 1 90px;
+  flex: 1 1 70px;
+  padding: 0 8px;
+  white-space: nowrap;
 }
 
 .confirm {
@@ -253,7 +255,7 @@
 
 .type-card.is-on {
   border: 2px solid var(--accent);
-  background: #f3f6ff;
+  background: var(--surface-alt);
 }
 
 /* ---- Teclado de fichas ---- */
@@ -315,11 +317,11 @@
 }
 
 .tok--var { background: var(--chip-var-bg); border-color: var(--chip-var-border); color: var(--chip-var-ink); }
-.tok--num { background: #fff1e3; border-color: #f5cfa6; color: var(--dec-ink); }
-.tok--text { background: var(--io-fill); border-color: #a9dccd; color: var(--io-ink); }
-.tok--bool { background: var(--loop-fill); border-color: #d4c2f5; color: var(--loop-ink); }
-.tok--op { background: #f0f2f5; border-color: #d5d9e0; color: var(--ink); }
-.tok--paren { background: #f0f2f5; border-color: #d5d9e0; color: #4a5060; }
+.tok--num { background: var(--tok-num-bg); border-color: var(--tok-num-border); color: var(--dec-ink); }
+.tok--text { background: var(--io-fill); border-color: var(--tok-text-border); color: var(--io-ink); }
+.tok--bool { background: var(--loop-fill); border-color: var(--tok-bool-border); color: var(--loop-ink); }
+.tok--op { background: var(--soft-bg); border-color: var(--line-strong); color: var(--ink); }
+.tok--paren { background: var(--soft-bg); border-color: var(--line-strong); color: var(--ink-soft); }
 
 .keyboard {
   flex-shrink: 0;
@@ -341,7 +343,7 @@
 .keyboard__empty {
   align-self: center;
   font-size: 13px;
-  color: #4a5060;
+  color: var(--ink-soft);
   padding-left: 4px;
 }
 
@@ -362,7 +364,7 @@
   display: flex;
   align-items: center;
   font-size: 12px;
-  color: #4a5060;
+  color: var(--ink-soft);
   padding-left: 4px;
 }
 
@@ -378,7 +380,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
-  background: #d3d8e0;
+  background: var(--key-alt-bg);
 }
 
 .seg__btn {
@@ -386,7 +388,7 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #3a4050;
+  color: var(--ink-soft);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -493,7 +495,7 @@
 .key--fn {
   flex-shrink: 0;
   padding: 0 14px;
-  border: 1px solid #c9b8f0;
+  border: 1px solid var(--tok-bool-border);
   background: var(--loop-fill);
   color: var(--loop-ink);
   font-size: 15px;
@@ -523,7 +525,7 @@
 }
 
 .vars-strip__fn {
-  border-color: #c9b8f0;
+  border-color: var(--tok-bool-border);
   color: var(--loop-ink);
 }
 
@@ -564,7 +566,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #4a5060;
+  color: var(--ink-soft);
 }
 
 .key--builtin {
@@ -605,7 +607,7 @@
   padding: 10px 14px;
   border-radius: 14px;
   background: var(--accent, #2457d6);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 14px;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(20, 24, 33, 0.2);
@@ -641,13 +643,13 @@ button.tok {
   font-size: 15px;
   white-space: nowrap;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
 .key--done:disabled {
-  background: #c9d3ee;
-  color: #fff;
+  background: var(--accent-disabled);
+  color: var(--on-accent);
   cursor: default;
 }
 
@@ -675,4 +677,38 @@ button.tok {
 .quick-add__row .input {
   flex: 1;
   min-width: 0;
+}
+
+/* Apagar pequeno (só a lixeira): o botão largo e fácil de alcançar era o de apagar. */
+.block-actions > .block-actions__delete {
+  flex: 0 0 48px;
+  padding: 0;
+}
+
+/* Dica do arrastar (aparece uma vez). */
+.drag-tip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(20, 24, 33, 0.25);
+  z-index: 2;
+}
+
+.drag-tip p {
+  margin: 0;
+  flex: 1;
+}
+
+.drag-tip .btn {
+  flex-shrink: 0;
+  align-self: center;
 }

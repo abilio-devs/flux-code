@@ -67,7 +67,7 @@
 
 .run__explain--error .run__explain-step {
   background: var(--err-stroke);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .run__explain-lines {
@@ -113,7 +113,7 @@
 }
 
 .run__ctl {
-  background: #f0f2f5;
+  background: var(--soft-bg);
 }
 
 .run__step {
@@ -310,7 +310,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f0f2f5;
+  background: var(--soft-bg);
   font-weight: 600;
   vertical-align: bottom;
 }
@@ -401,7 +401,7 @@
 }
 
 .input-panel__value.is-empty {
-  color: #9aa1b0;
+  color: var(--ink-dim);
   font-size: 16px;
   font-weight: 400;
 }

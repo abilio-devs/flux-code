@@ -103,7 +103,7 @@ button.code__line:focus-visible {
 }
 
 .code__line.is-dim .code__text {
-  color: #8a91a0;
+  color: var(--ink-dim);
 }
 
 .code__line.is-on {
@@ -118,7 +118,7 @@ button.code__line:focus-visible {
 
 .code__n {
   flex-shrink: 0;
-  color: #a3a9b6;
+  color: var(--ink-dim);
   font-size: 12px;
   user-select: none;
 }
@@ -178,7 +178,7 @@ button.code__line:focus-visible {
   min-height: 36px;
   margin: 0 8px 4px;
   padding: 0 12px;
-  border: 1px dashed #c8ccd4;
+  border: 1px dashed var(--line-strong);
   border-radius: 10px;
   background: transparent;
   color: var(--ink-muted);

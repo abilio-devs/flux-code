@@ -68,7 +68,8 @@ export interface Draft {
 export function emptyDraft(kind: StatementKind, variables: readonly Variable[]): Draft {
   return {
     kind,
-    varId: kind === 'for' ? (variables.find((v) => v.type === 'inteiro')?.id ?? null) : null,
+    // Contador do Para: um inteiro simples (vetor e constante não podem contar).
+    varId: kind === 'for' ? (variables.find((v) => v.type === 'inteiro' && !v.dims && !v.constValue)?.id ?? null) : null,
     prompt: '',
     parts: [],
     newline: true,

@@ -34,7 +34,7 @@
 .programs__empty {
   margin: 0;
   padding: 16px;
-  border: 1.5px dashed #c8ccd4;
+  border: 1.5px dashed var(--line-strong);
   border-radius: 14px;
   font-size: 14px;
   line-height: 1.45;
@@ -65,7 +65,7 @@
 }
 
 .prog-card--example {
-  background: #fbfbfc;
+  background: var(--surface-alt);
 }
 
 .prog-card__main {
@@ -130,7 +130,7 @@
 
 .menu__item:hover,
 .menu__item:focus-visible {
-  background: #f0f2f5;
+  background: var(--soft-bg);
   outline: none;
 }
 

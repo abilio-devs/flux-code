@@ -105,3 +105,17 @@ export function PanelHeader({
     </div>
   );
 }
+
+/**
+ * Pronto largo no pé do painel, ao alcance do polegar (o do cabeçalho continua
+ * lá para quem já está olhando em cima). Fica grudado no fim mesmo com rolagem.
+ */
+export function PanelFooter({ onDone, disabled = false, label = 'Pronto' }: { onDone(): void; disabled?: boolean; label?: string }) {
+  return (
+    <div className="panel__footer">
+      <button type="button" className="btn btn--primary btn--block" onClick={onDone} disabled={disabled}>
+        {label}
+      </button>
+    </div>
+  );
+}

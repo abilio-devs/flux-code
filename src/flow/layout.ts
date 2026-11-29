@@ -187,6 +187,16 @@ function statementNode(stmt: Statement, ctx: Ctx): FlowNode {
   return { key: stmt.id, stmtId: stmt.id, ...t, x: 0, y: 0, w, h };
 }
 
+/** Onde fica o "+" de uma lista vazia (para o leitor de tela). */
+function emptyListPlace(ref: ListRef): string | undefined {
+  if (ref.parentId === null || ref.branch === 'fn') return undefined;
+  if (ref.branch === 'then') return 'no caminho Sim';
+  if (ref.branch === 'else') return 'no caminho Não';
+  if (ref.branch === 'body') return 'dentro da repetição';
+  if (ref.branch === 'default') return 'no caso contrário';
+  return `no caso ${Number(ref.branch.slice(5)) + 1}`;
+}
+
 /**
  * Lista de blocos com uma ligação "+" antes de cada um e mais uma no fim
  * (n blocos → n+1 pontos de inserção). Lista vazia → um "+" só.
@@ -201,7 +211,7 @@ function layoutSequence(list: Statement[], ref: ListRef, ctx: Ctx, arrowLast: bo
     const next = items[i];
     box.edges.push({ points: [[left, y], [left, y + SIZE.conn]], arrow: next !== undefined || arrowLast });
     const prev = list[i - 1];
-    const where = list[i] ? `antes de “${blockLabel(list[i]!, ctx.vars, 28)}”` : prev ? `depois de “${blockLabel(prev, ctx.vars, 28)}”` : undefined;
+    const where = list[i] ? `antes de “${blockLabel(list[i]!, ctx.vars, 28)}”` : prev ? `depois de “${blockLabel(prev, ctx.vars, 28)}”` : emptyListPlace(ref);
     box.inserts.push({ key: insertKey(ref, i), x: left, y: y + SIZE.conn / 2, at: { ...ref, index: i }, ...(where ? { place: where } : {}) });
     y += SIZE.conn;
     if (next) {

@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState } from 'react';
 import type { Program } from '../core/ast';
+import { copyText } from '../clipboard';
 import { encodeProgram, shareUrl } from '../core/share';
 import { PanelHeader, Sheet } from '../editor/Sheet';
 
@@ -20,6 +21,8 @@ const isLocal = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.host
 /** Compartilhar: QR Code para mostrar na tela, e o link para mandar (WhatsApp etc.). */
 export function ShareSheet({ program, onClose, onToast }: Props) {
   const [url, setUrl] = useState<string | null>(null);
+  /** Copiar falhou: mostra o link num campo para o aluno selecionar com o dedo. */
+  const [showLink, setShowLink] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -45,11 +48,11 @@ export function ShareSheet({ program, onClose, onToast }: Props) {
 
   const copy = async () => {
     if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyText(url)) {
       onToast('Link copiado!');
-    } catch {
-      onToast('Não deu para copiar o link.', 'err');
+    } else {
+      setShowLink(true);
+      onToast('Não deu para copiar sozinho. Selecione o link e copie.', 'err');
     }
   };
 
@@ -72,6 +75,15 @@ export function ShareSheet({ program, onClose, onToast }: Props) {
         {isLocal() && (
           <p className="status status--warn">O app ainda não foi publicado: este link só funciona neste computador.</p>
         )}
+        {showLink && url && (
+          <input
+            className="input input--code share__link"
+            readOnly
+            value={url}
+            aria-label="Link do programa"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        )}
         <div className="share__buttons">
           {canShare && (
             <button type="button" className="btn btn--primary btn--block" onClick={share} disabled={!url}>
@@ -81,6 +93,11 @@ export function ShareSheet({ program, onClose, onToast }: Props) {
           <button type="button" className={`btn btn--block ${canShare ? 'btn--soft' : 'btn--primary'}`} onClick={copy} disabled={!url}>
             Copiar link
           </button>
+          {!showLink && (
+            <button type="button" className="btn btn--soft btn--block" onClick={() => setShowLink(true)} disabled={!url}>
+              Mostrar o link
+            </button>
+          )}
         </div>
       </div>
     </Sheet>

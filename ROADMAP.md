@@ -151,6 +151,16 @@ Relatórios em `docs/relatorios/bugs.md` (19 bugs) e `docs/relatorios/ux.md` (20
 - [ ] Escolha com muitos casos fica largo no celular (cada caso é uma coluna): pensar num desenho em lista para 4+ casos
 - [ ] Escolha poderia já vir com a variável do Leia de logo antes escolhida
 
+## Feedback do aluno-testador (2026-11-28)
+Relatório em `docs/relatorios/feedback-aluno.md` (nota 8,0).
+- [x] Executar com o celular deitado, console e teste de mesa maiores
+- [x] Escreva aceita o texto digitado no Pronto; Leia sugere a pergunta
+- [x] Aviso na tela Montar de variável sem valor; erro cita o bloco
+- [x] Toque duplo em Novo programa, link em texto, aviso no topo
+- [x] Variável ia para a função errada (atalhos dos cartões não trocavam o cartão ativo)
+- [ ] Mostrar sempre o número como o aluno digitou (7,5 vira 6.75 / 7 vira 7.0 confunde)
+- [ ] Foco automático no campo de nome ao abrir "Nova variável"; "palavra reservada" em linguagem de aluno; nome acessível dos botões de tipo; "cópia criada" ao tocar num exemplo
+
 ## Depois do MVP (ver "Ideias futuras" no CLAUDE.md)
 - [ ] Exercícios com correção automática
 - [ ] Modo Arduino (setup/loop, LED e botão simulados)

@@ -41,3 +41,13 @@
   color: var(--accent);
   font-weight: 700;
 }
+
+/* Celular deitado: barras mais baixas deixam espaço para o conteúdo. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tabbar__btn {
+    height: 44px;
+    flex-direction: row;
+    gap: 8px;
+    font-size: 13px;
+  }
+}

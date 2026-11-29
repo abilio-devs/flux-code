@@ -112,6 +112,7 @@ export function App() {
     async (s: ProgramStore, code: string) => {
       // Tira o #p=... do endereço: recarregar a página não importa o programa de novo.
       window.history.replaceState(null, '', location.pathname + location.search);
+      setSharing(null);
       const known = received.current.get(code);
       const existing = known ? await s.get(known) : undefined;
       if (existing) {
@@ -212,17 +213,31 @@ export function App() {
 
   const listNames = async () => (store ? (await store.list()).map((r) => r.program.name) : []);
 
-  const onNew = async () => {
-    if (!store) return;
-    await pending.current?.();
-    await openNew(store, emptyProgram(freeName('Novo programa', await listNames())), true);
+  /** Criar programa leva um instante: toques rápidos demais criavam vários programas iguais. */
+  const creating = useRef(false);
+  const once = async (job: () => Promise<void>) => {
+    if (creating.current) return;
+    creating.current = true;
+    try {
+      await job();
+    } finally {
+      creating.current = false;
+    }
   };
 
-  const onOpenExample = async (ex: Example) => {
-    if (!store) return;
-    await pending.current?.();
-    await openNew(store, { ...structuredClone(ex.program), name: freeName(ex.program.name, await listNames()) });
-  };
+  const onNew = () =>
+    once(async () => {
+      if (!store) return;
+      await pending.current?.();
+      await openNew(store, emptyProgram(freeName('Novo programa', await listNames())), true);
+    });
+
+  const onOpenExample = (ex: Example) =>
+    once(async () => {
+      if (!store) return;
+      await pending.current?.();
+      await openNew(store, { ...structuredClone(ex.program), name: freeName(ex.program.name, await listNames()) });
+    });
 
   const onOpen = async (rec: StoredProgram) => {
     await pending.current?.();

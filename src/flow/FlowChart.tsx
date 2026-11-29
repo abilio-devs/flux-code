@@ -25,6 +25,8 @@ interface Props {
   selectedId?: string | null;
   /** Blocos com problema (borda vermelha). */
   errorIds?: ReadonlySet<string>;
+  /** Blocos com aviso (selo amarelo): não impedem de executar. */
+  warnIds?: ReadonlySet<string>;
   /** Sem esta função os blocos não são tocáveis (tela Executar). */
   onSelectBlock?(stmtId: string): void;
   /** Sem esta função os botões "+" não aparecem. */
@@ -51,6 +53,8 @@ interface Props {
   onArrange?(): void;
   /** Toque no cabeçalho do cartão (sem arrastar). */
   onCardClick?(key: string): void;
+  /** Tocou num atalho do topo: o cartão passa a ser o ativo (as variáveis novas vão para ele). */
+  onCardFocus?(key: string): void;
 }
 
 const NO_ERRORS: ReadonlySet<string> = new Set();
@@ -80,6 +84,7 @@ export function FlowChart(props: Props) {
     workspace,
     selectedId = null,
     errorIds = NO_ERRORS,
+    warnIds = NO_ERRORS,
     onSelectBlock,
     onInsert,
     activeKey = null,
@@ -109,6 +114,7 @@ export function FlowChart(props: Props) {
 
   /** Rola até o cartão (atalhos no topo: navegar sem pinça). */
   const goToCard = (card: WorkspaceCard) => {
+    live.current.props.onCardFocus?.(card.key);
     const vp = viewportRef.current;
     if (!vp) return;
     const s = scaleRef.current;
@@ -530,6 +536,7 @@ export function FlowChart(props: Props) {
                         node={n}
                         selected={n.stmtId !== null && n.stmtId === selectedId}
                         error={n.stmtId !== null && errorIds.has(n.stmtId)}
+                        warn={n.stmtId !== null && !errorIds.has(n.stmtId) && warnIds.has(n.stmtId)}
                         active={n.key === activeKey ? activeTone : null}
                         lifted={drag?.stmtId === n.stmtId}
                         actionLabel={actionLabel}
@@ -610,6 +617,7 @@ interface NodeProps {
   node: FlowNode;
   selected: boolean;
   error: boolean;
+  warn: boolean;
   active: ActiveTone | null;
   /** Bloco que está sendo arrastado (fica apagadinho no lugar de origem). */
   lifted: boolean;
@@ -618,7 +626,7 @@ interface NodeProps {
   onSelect?(id: string): void;
 }
 
-function Node({ node: n, selected, error, active, lifted, actionLabel, draggable, onSelect }: NodeProps) {
+function Node({ node: n, selected, error, warn, active, lifted, actionLabel, draggable, onSelect }: NodeProps) {
   const style: CSSProperties = { left: n.x, top: n.y, width: n.w, height: n.h };
   const cls = `flow__node flow__node--${n.shape}${selected ? ' is-selected' : ''}${error ? ' has-error' : ''}${active ? ` is-active is-active--${active}` : ''}${lifted ? ' is-lifted' : ''}`;
   const dragAttr = draggable && n.stmtId ? { 'data-drag-stmt': n.stmtId } : {};
@@ -634,6 +642,7 @@ function Node({ node: n, selected, error, active, lifted, actionLabel, draggable
         {n.sub && <span className="flow__sub">{n.sub}</span>}
       </span>
       {error && <span className="flow__badge" aria-hidden="true">!</span>}
+      {warn && <span className="flow__badge flow__badge--warn" aria-hidden="true">?</span>}
     </>
   );
   if (n.stmtId === null || !onSelect) {
@@ -644,7 +653,7 @@ function Node({ node: n, selected, error, active, lifted, actionLabel, draggable
     );
   }
   const id = n.stmtId;
-  const label = [n.title, n.code, n.sub].filter(Boolean).join(' ') + (error ? ' (tem um problema)' : '');
+  const label = [n.title, n.code, n.sub].filter(Boolean).join(' ') + (error ? ' (tem um problema)' : warn ? ' (tem um aviso)' : '');
   return (
     <button type="button" className={cls} style={style} aria-label={`${actionLabel}: ${label}`} onClick={() => onSelect(id)} {...dragAttr}>
       {content}

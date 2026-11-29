@@ -159,7 +159,7 @@
 
 /* ---- Console e teste de mesa ---- */
 .run__bottom {
-  flex: 0 0 30%;
+  flex: 0 0 38%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -532,4 +532,99 @@
 
 .run__bottom.is-input .run__values {
   display: none;
+}
+
+/* O controle de zoom não esconde o fluxograma durante a execução: fica discreto até tocar nele. */
+.run .flow__zoom {
+  opacity: 0.55;
+  transition: opacity 150ms;
+}
+
+.run .flow__zoom:hover,
+.run .flow__zoom:focus-within {
+  opacity: 1;
+}
+
+/*
+ * Celular deitado (pouca altura): o fluxograma e os controles ficam de um lado;
+ * explicação e console/teclado do outro. Em coluna única o teclado do Leia e o
+ * console sumiam embaixo da barra de abas e o programa ficava preso esperando a entrada.
+ */
+@media (max-height: 520px) and (orientation: landscape) {
+  .run {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  .run > .topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .run__flow {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+    min-height: 0;
+  }
+
+  .run__controls {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .run__explain {
+    grid-column: 2;
+    grid-row: 2;
+    height: 56px;
+    border-left: 1px solid var(--border);
+  }
+
+  .run__stack {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .run__bottom,
+  .run__bottom.is-input {
+    grid-column: 2;
+    grid-row: 4 / span 2;
+    min-height: 0;
+    flex: none;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+  }
+
+  .run__tabs button {
+    height: 36px;
+  }
+
+  /* Teclado numérico compacto: 6 colunas (3 fileiras em vez de 4). */
+  .run__bottom.is-input .console {
+    max-height: 34px;
+    padding: 4px 12px;
+  }
+
+  .input-panel {
+    padding: 4px 10px 6px;
+    gap: 3px;
+  }
+
+  .input-panel__title {
+    margin: 0;
+  }
+
+  .input-panel__value {
+    height: 36px;
+    font-size: 17px;
+  }
+
+  .input-pad {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .input-pad .key {
+    height: 34px;
+  }
 }

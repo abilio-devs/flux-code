@@ -713,7 +713,7 @@ export class Execution {
     const val = this.value(varId);
     if (val) return val;
     const name = this.variable(varId, at).name;
-    throw new RunError(at, `A variável “${name}” ainda não tem valor. Antes de usar “${name}”, guarde um valor nela com um Leia ou uma atribuição.`);
+    throw new RunError(at, `A variável “${name}” ainda não tem valor${this.where(at)}. Antes de usar “${name}”, guarde um valor nela com um Leia ou uma atribuição.`);
   }
 
   /** Calcula a posição (com conferência dos limites). `text` = "[2]" ou "[1][3]". */
@@ -749,7 +749,7 @@ export class Execution {
     const val = this.frameOf(varId)?.arrays.get(varId)?.[cell.flat];
     if (val) return val;
     const name = this.variable(varId, at).name;
-    throw new RunError(at, `A posição ${name}${cell.text} ainda não tem valor. Guarde um valor nela antes (com um Leia ou uma atribuição).`);
+    throw new RunError(at, `A posição ${name}${cell.text} ainda não tem valor${this.where(at)}. Guarde um valor nela antes (com um Leia ou uma atribuição).`);
   }
 
   private *condition(expr: Expr, at: string): Gen<boolean> {

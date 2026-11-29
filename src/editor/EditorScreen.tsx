@@ -21,6 +21,7 @@ import {
   type InsertAt,
 } from '../core/edit';
 import { validateProgram } from '../core/validate';
+import { programWarnings } from '../core/warnings';
 import { blockLabel } from '../core/format';
 import { varLookup } from '../core/typecheck';
 import { FlowChart } from '../flow/FlowChart';
@@ -88,6 +89,8 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
     const timer = setTimeout(() => setDragTip(false), 7000);
     return () => clearTimeout(timer);
   }, [tipVisible]);
+  const warnings = useMemo(() => programWarnings(program), [program]);
+  const warnIds = useMemo(() => new Set(warnings.map((w) => w.blockId)), [warnings]);
   const errorIds = useMemo(() => new Set(issues.flatMap((i) => (i.blockId ? [i.blockId] : []))), [issues]);
   const badVars = useMemo(() => new Set(issues.flatMap((i) => (i.varId ? [i.varId] : []))), [issues]);
 
@@ -212,6 +215,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           workspace={workspace}
           selectedId={selectedId}
           errorIds={errorIds}
+          warnIds={warnIds}
           onSelectBlock={moving ? undefined : openBlock}
           onInsert={(at) => {
             if (!moving) {
@@ -230,6 +234,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           onMoveCard={(key, x, y) => apply((p) => ({ ...p, cards: { ...p.cards, [key]: { x, y } } }))}
           onArrange={() => apply((p) => ({ ...p, cards: undefined }))}
           onCardClick={(key) => (key === MAIN ? setActiveCard(MAIN) : openFunction(key))}
+          onCardFocus={setActiveCard}
         />
         {moving && (
           <div className="move-banner" role="status">
@@ -302,6 +307,7 @@ export function EditorScreen({ history, dispatch, saveState, askName = false, on
           canMoveUp={editing.index > 0}
           canMoveDown={editing.index < editing.listLength - 1}
           problems={issues.filter((i) => i.blockId === editing.stmt.id).map((i) => i.message)}
+          notices={warnings.filter((w) => w.blockId === editing.stmt.id).map((w) => w.message)}
           onSave={(stmt) => {
             // "Pronto" sem mudança não gasta um passo do Desfazer.
             if (JSON.stringify(stmt) !== JSON.stringify(editing.stmt)) apply((p) => replaceStatement(p, stmt));

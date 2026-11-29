@@ -513,8 +513,9 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  z-index: 30;
+  /* No topo: os painéis sobem de baixo e o aviso não cobre o QR Code nem os botões deles. */
+  top: calc(12px + env(safe-area-inset-top));
+  z-index: 60;
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 32px);
@@ -604,4 +605,16 @@
   padding: 10px 16px 12px;
   background: var(--surface);
   border-top: 1px solid var(--border);
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar {
+    height: 48px;
+  }
+}
+
+/* Link do programa num campo para selecionar (quando o celular não deixa copiar sozinho). */
+.share__link {
+  width: 100%;
+  font-size: 12px;
 }

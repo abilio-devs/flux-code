@@ -31,6 +31,8 @@ interface Props {
   onClose(): void;
   /** Problemas que a validação achou neste bloco (o "!" do fluxograma). */
   problems?: string[];
+  /** Avisos (não impedem de executar), em amarelo. */
+  notices?: string[];
 }
 
 type ExprField = 'value' | 'cond' | 'from' | 'to';
@@ -47,7 +49,7 @@ const HINTS: Partial<Record<StatementKind, string>> = {
   comment: 'O comentário não executa: serve para explicar o seu raciocínio. Ele aparece no código gerado.',
 };
 
-export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose, problems = [] }: Props) {
+export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSave, onDelete, onMove, onStartMove, onCreateVariable, onClose, problems = [], notices = [] }: Props) {
   const scopeVars = useMemo(() => scopeVariables(program, owner), [program, owner]);
   const functions = useMemo(() => program.functions ?? [], [program.functions]);
   const fn = functions.find((f) => f.id === owner) ?? null;
@@ -68,7 +70,10 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
 
   const vars = useMemo(() => varLookup(scopeVars, functions), [scopeVars, functions]);
   const id = mode.kind === 'edit' ? mode.stmt.id : 'novo';
-  const result = draftToStatement(draft, id, mode.kind === 'edit' ? mode.stmt : undefined);
+  // Texto digitado no "+ Texto" que ainda não foi tocado em "Pôr": o Pronto também vale (o aluno não perde a frase).
+  const pendingText = kind === 'write' && quickAdd?.kind === 'text' && quickAdd.text !== '' ? quickAdd.text : null;
+  const effectiveDraft: Draft = pendingText === null ? draft : { ...draft, parts: [...draft.parts, { kind: 'text', value: pendingText }] };
+  const result = draftToStatement(effectiveDraft, id, mode.kind === 'edit' ? mode.stmt : undefined);
   const warnings = result.ok ? checkStatement(result.stmt, vars, fn) : [];
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const target = draft.varId ? vars.get(draft.varId) : undefined;
@@ -193,7 +198,7 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
 
   return (
     <>
-      <Sheet label={`Bloco ${info.name}`} onClose={onClose} dirty={draft !== initialDraft}>
+      <Sheet label={`Bloco ${info.name}`} onClose={onClose} dirty={draft !== initialDraft || pendingText !== null}>
         <PanelHeader
           title={info.name}
           icon={<Shape shape={info.shape} w={30} h={18} className="shape--mini" />}
@@ -204,6 +209,11 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
         <div className="panel__body">
           {problems.map((msg) => (
             <p key={msg} className="status status--err" role="alert">
+              {msg}
+            </p>
+          ))}
+          {notices.map((msg) => (
+            <p key={msg} className="status status--warn" role="status">
               {msg}
             </p>
           ))}
@@ -252,6 +262,15 @@ export function BlockEditor({ program, owner, mode, canMoveUp, canMoveDown, onSa
                 placeholder="ex.: Digite sua idade: "
                 enterKeyHint="done"
               />
+              {/* Sem pergunta, o console fica só com um cursor piscando e o aluno não sabe o que digitar. */}
+              {draft.prompt.trim() === '' && target && (
+                <>
+                  <button type="button" className="btn btn--soft btn--small" onClick={() => update({ prompt: `Digite ${target.name}: ` })}>
+                    Usar: “Digite {target.name}: ”
+                  </button>
+                  <p className="field__hint">Sem pergunta, o console só mostra um cursor piscando.</p>
+                </>
+              )}
             </div>
           )}
 

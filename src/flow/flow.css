@@ -518,3 +518,9 @@ button.flow__node:focus-visible {
 .flow--nav .flow__sizer {
   margin-top: 56px;
 }
+
+/* Aviso (não impede de executar): selo amarelo com "?" */
+.flow__badge--warn {
+  background: var(--run-stroke);
+  color: #1b1f2a;
+}
